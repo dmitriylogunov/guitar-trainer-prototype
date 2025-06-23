@@ -131,6 +131,19 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
 
         private List<DetectedNote> ProcessWindow(float[] audioWindow)
         {
+            // Debug: Check audio window stats
+            float minVal = audioWindow.Min();
+            float maxVal = audioWindow.Max();
+            float avgVal = audioWindow.Average();
+            float rms = (float)Math.Sqrt(audioWindow.Select(x => x * x).Average());
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Audio window stats: min={minVal:F3}, max={maxVal:F3}, avg={avgVal:F3}, rms={rms:F3}");
+            
+            // Check if audio is too quiet
+            if (rms < 0.001f)
+            {
+                DebugLog?.Invoke($"[BasicPitchAnalyzer] WARNING: Audio window appears to be silent (RMS < 0.001)");
+            }
+            
             // Create input tensor [1, 43844, 1]
             var inputTensor = new DenseTensor<float>(new[] { 1, AUDIO_WINDOW_LENGTH, 1 });
             for (int i = 0; i < AUDIO_WINDOW_LENGTH; i++)
@@ -154,11 +167,69 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
             
             // Extract note activations
             var noteOutput = results.First(r => r.Name == OUTPUT_NOTE);
-            var noteActivations = ((Tensor<float>)noteOutput.Value).ToArray();
+            var noteTensor = (Tensor<float>)noteOutput.Value;
+            var noteActivations = noteTensor.ToArray();
+            
+            // Debug: Check tensor shape and activation stats
+            var noteShape = noteTensor.Dimensions.ToArray();
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Note tensor shape: [{string.Join(", ", noteShape)}]");
+            float minAct = noteActivations.Min();
+            float maxAct = noteActivations.Max();
+            float avgAct = noteActivations.Average();
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Raw activations: min={minAct:F3}, max={maxAct:F3}, avg={avgAct:F3}");
+            
+            // Check if sigmoid is needed (like basic-pitch-experiment)
+            bool needsSigmoid = false;
+            if (Parameters.AutoApplySigmoid && noteActivations.Any(v => v < 0 || v > 1))
+            {
+                needsSigmoid = true;
+                DebugLog?.Invoke($"[BasicPitchAnalyzer] Applying sigmoid - found values outside [0,1] range");
+                
+                // Apply sigmoid to note activations
+                for (int i = 0; i < noteActivations.Length; i++)
+                {
+                    noteActivations[i] = Sigmoid(noteActivations[i]);
+                }
+                
+                // Recalculate stats after sigmoid
+                minAct = noteActivations.Min();
+                maxAct = noteActivations.Max();
+                avgAct = noteActivations.Average();
+                DebugLog?.Invoke($"[BasicPitchAnalyzer] After sigmoid: min={minAct:F3}, max={maxAct:F3}, avg={avgAct:F3}");
+            }
+            else
+            {
+                DebugLog?.Invoke($"[BasicPitchAnalyzer] No sigmoid needed - values already in [0,1] range");
+            }
+            
+            // Find the highest activations
+            var topActivations = noteActivations
+                .Select((value, index) => new { Value = value, Index = index })
+                .OrderByDescending(x => x.Value)
+                .Take(10)
+                .ToList();
+            
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Top 10 activations:");
+            foreach (var act in topActivations)
+            {
+                int frame = act.Index / PIANO_KEYS;
+                int pitch = act.Index % PIANO_KEYS;
+                int midiNote = 21 + pitch;
+                DebugLog?.Invoke($"  Frame {frame}, MIDI {midiNote}: prob={act.Value:F3}");
+            }
             
             // Extract onset activations
             var onsetOutput = results.First(r => r.Name == OUTPUT_ONSET);
             var onsetActivations = ((Tensor<float>)onsetOutput.Value).ToArray();
+            
+            // Apply sigmoid to onset activations if needed
+            if (needsSigmoid && Parameters.AutoApplySigmoid)
+            {
+                for (int i = 0; i < onsetActivations.Length; i++)
+                {
+                    onsetActivations[i] = Sigmoid(onsetActivations[i]);
+                }
+            }
             
             // Detect notes from activations
             return DetectNotesFromActivations(noteActivations, onsetActivations);
@@ -176,10 +247,18 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
                 var activeFrames = new List<(int frame, float confidence)>();
                 
                 // Find frames where this pitch is active
+                // The tensor format is [batch, frames, pitches] so we need to index as [0, frame, pitch]
+                // But since it's flattened, the index is: frame * PIANO_KEYS + pitch
                 for (int frame = 0; frame < framesPerActivation; frame++)
                 {
                     int index = frame * PIANO_KEYS + pitch;
-                    float activation = Sigmoid(noteActivations[index]);
+                    float activation = noteActivations[index]; // Model outputs are already probabilities, not logits
+                    
+                    // Debug first few frames of middle C (MIDI 60)
+                    if (pitch == 39 && frame < 5) // MIDI 60 = 21 + 39
+                    {
+                        DebugLog?.Invoke($"  MIDI 60, frame {frame}: activation={activation:F3}");
+                    }
                     
                     if (activation > Parameters.NoteThreshold)
                     {
@@ -324,11 +403,13 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
         private void CheckAudioNormalization(float[] audioData)
         {
             float max = audioData.Max(Math.Abs);
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Audio normalization check: max amplitude = {max:F3}");
             
             if (max < 0.5f && max > 0)
             {
                 // Normalize to use full range
                 float scale = 0.95f / max;
+                DebugLog?.Invoke($"[BasicPitchAnalyzer] Normalizing audio by factor of {scale:F2}");
                 for (int i = 0; i < audioData.Length; i++)
                 {
                     audioData[i] *= scale;
@@ -381,14 +462,15 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
             }
         }
 
-        private static float Sigmoid(float x)
-        {
-            return 1.0f / (1.0f + (float)Math.Exp(-x));
-        }
 
         private static float MidiNoteToFrequency(int midiNote)
         {
             return 440.0f * (float)Math.Pow(2.0, (midiNote - 69) / 12.0);
+        }
+        
+        private static float Sigmoid(float x)
+        {
+            return 1.0f / (1.0f + (float)Math.Exp(-x));
         }
 
         public void Dispose()
