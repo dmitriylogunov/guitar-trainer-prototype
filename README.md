@@ -33,23 +33,43 @@ See `architecture.md` for detailed architecture documentation.
 
 - .NET 6.0 SDK or later
 - Windows OS (for WPF)
-- Basic Pitch ONNX model (included in basic-pitch subdirectory)
+- Basic Pitch ONNX model and experiment code (see setup instructions)
 
-## Building the Application
+## Setup Instructions
 
-1. Clone the repository with the Basic Pitch submodule:
+### 1. Basic Pitch Integration
+
+The application requires the Basic Pitch model and experiment code. You have two options:
+
+**Option A: Use existing Basic Pitch experiment (Recommended)**
 ```bash
-git clone [repository-url]
-cd guitar-trainer-prototype
+# Copy your existing basic-pitch-experiment folder to this repository
+cp -r /path/to/basic-pitch-experiment ./
+
+# Copy the Basic Pitch model files
+cp -r /path/to/basic-pitch ./
 ```
 
-2. Ensure the Basic Pitch ONNX model is present:
-   - The model should be at: `basic-pitch/basic_pitch/saved_models/icassp_2022/nmp.onnx`
+**Option B: Set up from scratch**
+```bash
+# Clone Basic Pitch
+git clone https://github.com/spotify/basic-pitch.git
 
-3. Build the solution:
+# Download the ONNX model from the Basic Pitch releases
+# Place it at: basic-pitch/basic_pitch/saved_models/icassp_2022/nmp.onnx
+```
+
+### 2. Building the Application
+
 ```bash
 dotnet build GuitarTrainer.sln
 ```
+
+**Note**: The current implementation includes a placeholder for Basic Pitch integration. 
+To enable actual audio analysis, you need to:
+1. Copy the basic-pitch-experiment project to this repository
+2. Update the project reference in GuitarTrainer.Infrastructure.csproj
+3. Or manually integrate the BasicPitchModel class into the Infrastructure project
 
 ## Running the Application
 

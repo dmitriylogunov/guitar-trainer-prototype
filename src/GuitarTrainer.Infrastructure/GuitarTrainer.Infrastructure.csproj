@@ -8,7 +8,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GuitarTrainer.Domain\GuitarTrainer.Domain.csproj" />
-    <ProjectReference Include="..\..\basic-pitch-experiment\BasicPitchExperimentApp.csproj" />
   </ItemGroup>
 
   <ItemGroup>
