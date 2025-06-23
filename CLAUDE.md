@@ -21,3 +21,7 @@
 - These folders are for reference only - use their contents as examples to understand the implementation
 - All code must be self-contained within the GuitarTrainer project structure
 - When implementing features inspired by basic-pitch examples, rewrite the code to fit the project's architecture
+
+## Build and Run Instructions
+Build: `dotnet build`
+Run: `dotnet run --project src/GuitarTrainer.UI/GuitarTrainer.UI.csproj`

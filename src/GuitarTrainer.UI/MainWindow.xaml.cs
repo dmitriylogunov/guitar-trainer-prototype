@@ -33,6 +33,13 @@ namespace GuitarTrainer.UI
                 _scoreParser = scoreParser;
                 InitializeVisualizations();
                 
+                // Hook up debug logging for BasicPitchAudioAnalyzer
+                if (_audioAnalyzer is GuitarTrainer.Infrastructure.BasicPitch.BasicPitchAudioAnalyzer basicPitchAnalyzer)
+                {
+                    basicPitchAnalyzer.DebugLog = (message) => LogDebug(message);
+                    LogDebug("Debug logging initialized for BasicPitchAudioAnalyzer");
+                }
+                
                 // Add event handlers to track window lifecycle
                 this.Loaded += (s, e) => System.Diagnostics.Debug.WriteLine("MainWindow Loaded");
                 this.Closing += (s, e) => System.Diagnostics.Debug.WriteLine($"MainWindow Closing: Cancel={e.Cancel}");
@@ -195,10 +202,34 @@ namespace GuitarTrainer.UI
                 ErrorLogExpander.IsExpanded = true;
                 
                 var timestamp = DateTime.Now.ToString("HH:mm:ss");
-                var logEntry = $"[{timestamp}] {message}\n\n";
+                var logEntry = $"[{timestamp}] ERROR: {message}\n\n";
                 
                 ErrorLogTextBox.AppendText(logEntry);
                 ErrorLogTextBox.ScrollToEnd();
+            });
+        }
+        
+        public void LogDebug(string message)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                // Check if the checkbox exists and is checked, or show debug by default
+                bool showDebug = true;
+                if (DebugCheckBox != null)
+                {
+                    showDebug = DebugCheckBox.IsChecked == true;
+                }
+                
+                if (showDebug)
+                {
+                    ErrorLogExpander.Visibility = Visibility.Visible;
+                    
+                    var timestamp = DateTime.Now.ToString("HH:mm:ss.fff");
+                    var logEntry = $"[{timestamp}] DEBUG: {message}\n";
+                    
+                    ErrorLogTextBox.AppendText(logEntry);
+                    ErrorLogTextBox.ScrollToEnd();
+                }
             });
         }
 

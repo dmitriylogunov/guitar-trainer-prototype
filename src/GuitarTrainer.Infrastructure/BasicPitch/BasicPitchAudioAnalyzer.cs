@@ -30,6 +30,8 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
         private readonly string _modelPath;
         private InferenceSession? _session;
         private bool _disposed;
+        
+        public Action<string>? DebugLog { get; set; }
 
         public AudioAnalysisParameters Parameters { get; set; } = new();
 
@@ -81,26 +83,50 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
             var paddedAudio = new float[audioData.Length + halfOverlap];
             Array.Copy(audioData, 0, paddedAudio, halfOverlap, audioData.Length);
             
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Processing audio: {audioData.Length} samples, {audioData.Length / (float)MODEL_SAMPLE_RATE:F2}s duration");
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Window size: {AUDIO_WINDOW_LENGTH}, Hop size: {hopSize}, Overlap: {overlapLength}");
+            
             // Process windows
+            int windowIndex = 0;
             for (int i = 0; i < paddedAudio.Length - AUDIO_WINDOW_LENGTH; i += hopSize)
             {
                 var window = new float[AUDIO_WINDOW_LENGTH];
                 Array.Copy(paddedAudio, i, window, 0, AUDIO_WINDOW_LENGTH);
                 
+                var windowTimeOffset = (float)i / MODEL_SAMPLE_RATE;
+                DebugLog?.Invoke($"[BasicPitchAnalyzer] Processing window {windowIndex} at sample {i} (time: {windowTimeOffset:F3}s)");
+                
                 var windowNotes = ProcessWindow(window);
+                
+                DebugLog?.Invoke($"[BasicPitchAnalyzer] Window {windowIndex} detected {windowNotes.Count} notes before time adjustment");
+                if (windowNotes.Any())
+                {
+                    DebugLog?.Invoke($"  First note: MidiNote={windowNotes[0].MidiNote}, Time={windowNotes[0].StartTime:F3}s-{windowNotes[0].EndTime:F3}s");
+                }
                 
                 // Adjust note times based on window position
                 foreach (var note in windowNotes)
                 {
-                    note.StartTime += (float)i / MODEL_SAMPLE_RATE;
-                    note.EndTime += (float)i / MODEL_SAMPLE_RATE;
+                    note.StartTime += windowTimeOffset;
+                    note.EndTime += windowTimeOffset;
+                }
+                
+                if (windowNotes.Any())
+                {
+                    DebugLog?.Invoke($"  After adjustment: Time={windowNotes[0].StartTime:F3}s-{windowNotes[0].EndTime:F3}s");
                 }
                 
                 notes.AddRange(windowNotes);
+                windowIndex++;
             }
             
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Total notes detected before merging: {notes.Count}");
+            
             // Merge overlapping notes
-            return MergeOverlappingNotes(notes);
+            var mergedNotes = MergeOverlappingNotes(notes);
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Total notes after merging: {mergedNotes.Count}");
+            
+            return mergedNotes;
         }
 
         private List<DetectedNote> ProcessWindow(float[] audioWindow)
@@ -143,6 +169,8 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
             var notes = new List<DetectedNote>();
             var framesPerActivation = noteActivations.Length / PIANO_KEYS;
             
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] DetectNotes: {framesPerActivation} frames, threshold={Parameters.NoteThreshold}");
+            
             for (int pitch = 0; pitch < PIANO_KEYS; pitch++)
             {
                 var activeFrames = new List<(int frame, float confidence)>();
@@ -181,11 +209,14 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
                                 Confidence = segment.avgConfidence,
                                 Frequency = MidiNoteToFrequency(midiNote)
                             });
+                            
+                            DebugLog?.Invoke($"  Detected note: MIDI={midiNote}, frames={segment.startFrame}-{segment.endFrame}, time={startTime:F3}s-{endTime:F3}s, conf={segment.avgConfidence:F3}");
                         }
                     }
                 }
             }
             
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Window detected {notes.Count} notes total");
             return notes.OrderBy(n => n.StartTime).ToList();
         }
 
