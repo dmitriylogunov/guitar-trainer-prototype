@@ -96,17 +96,15 @@ namespace GuitarTrainer.UI
                 _audioAnalyzer.Parameters.NoteThreshold = (float)NoteThresholdSlider.Value;
 
                 // Run analysis
-                _currentResult = await Task.Run(() =>
-                    _analysisService.AnalyzePerformanceAsync(
-                        ScoreFileTextBox.Text,
-                        AudioFileTextBox.Text,
-                        parameters)
-                );
+                _currentResult = await _analysisService.AnalyzePerformanceAsync(
+                    ScoreFileTextBox.Text,
+                    AudioFileTextBox.Text,
+                    parameters);
 
                 // Display results
-                await DisplayResults(_currentResult.Result);
+                await DisplayResults(_currentResult);
 
-                StatusText.Text = $"Analysis complete in {_currentResult.Result.ProcessingTime.TotalSeconds:F1} seconds";
+                StatusText.Text = $"Analysis complete in {_currentResult.ProcessingTime.TotalSeconds:F1} seconds";
             }
             catch (Exception ex)
             {

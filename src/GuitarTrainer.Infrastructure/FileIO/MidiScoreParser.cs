@@ -2,6 +2,10 @@ using GuitarTrainer.Domain.Interfaces;
 using GuitarTrainer.Domain.Models;
 using Melanchall.DryWetMidi.Core;
 using Melanchall.DryWetMidi.Interaction;
+using DryWetMidiNote = Melanchall.DryWetMidi.Interaction.Note;
+using DryWetMidiTimeSignature = Melanchall.DryWetMidi.Interaction.TimeSignature;
+using DomainNote = GuitarTrainer.Domain.Models.Note;
+using DomainTimeSignature = GuitarTrainer.Domain.Models.TimeSignature;
 
 namespace GuitarTrainer.Infrastructure.FileIO
 {
@@ -33,7 +37,7 @@ namespace GuitarTrainer.Infrastructure.FileIO
             var score = new MusicScore
             {
                 Title = Path.GetFileNameWithoutExtension(midiFile.OriginalFormat.ToString()),
-                Notes = new List<Note>()
+                Notes = new List<DomainNote>()
             };
 
             // Get tempo from first tempo change
@@ -49,7 +53,7 @@ namespace GuitarTrainer.Infrastructure.FileIO
             if (timeSignatureChanges.Any())
             {
                 var firstTimeSig = timeSignatureChanges.First().Value;
-                score.TimeSignature = new TimeSignature(firstTimeSig.Numerator, firstTimeSig.Denominator);
+                score.TimeSignature = new DomainTimeSignature(firstTimeSig.Numerator, firstTimeSig.Denominator);
             }
 
             // Extract notes from all tracks
@@ -60,9 +64,10 @@ namespace GuitarTrainer.Infrastructure.FileIO
                 foreach (var note in notes)
                 {
                     var startTime = (float)note.TimeAs<MetricTimeSpan>(tempoMap).TotalSeconds;
-                    var endTime = (float)(note.Time + note.Length).TimeAs<MetricTimeSpan>(tempoMap).TotalSeconds;
+                    var endTimeMetric = TimeConverter.ConvertTo<MetricTimeSpan>(note.Time + note.Length, tempoMap);
+                    var endTime = (float)endTimeMetric.TotalSeconds;
                     
-                    score.Notes.Add(new Note
+                    score.Notes.Add(new DomainNote
                     {
                         MidiNote = note.NoteNumber,
                         StartTime = startTime,
