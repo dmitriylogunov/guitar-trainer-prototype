@@ -2,6 +2,12 @@
 
 A guitar training and scoring application that analyzes your guitar performance against sheet music using Spotify's Basic Pitch model for note detection.
 
+## Documentation
+
+- [User Guide](USER_GUIDE.md) - How to use the application
+- [Architecture](architecture.md) - Technical architecture and design
+- [Setup Instructions](#setup-instructions) - How to build and run
+
 ## Features
 
 ### MVP (Completed)
@@ -37,27 +43,27 @@ See `architecture.md` for detailed architecture documentation.
 
 ## Setup Instructions
 
-### 1. Basic Pitch Integration
+### 1. Basic Pitch Model Setup
 
-The application requires the Basic Pitch model and experiment code. You have two options:
+The application requires the Basic Pitch ONNX model for audio analysis.
 
-**Option A: Use existing Basic Pitch experiment (Recommended)**
-```bash
-# Copy your existing basic-pitch-experiment folder to this repository
-cp -r /path/to/basic-pitch-experiment ./
+**Quick Setup:**
+1. Run the application and go to **Help → Setup Basic Pitch Model**
+2. Follow the instructions to download and place the model file
 
-# Copy the Basic Pitch model files
-cp -r /path/to/basic-pitch ./
-```
+**Manual Setup:**
+1. Download `nmp.onnx` from: https://github.com/spotify/basic-pitch/tree/main/basic_pitch/saved_models/icassp_2022
+2. Create this directory structure in your build output folder:
+   ```
+   basic-pitch/
+   └── basic_pitch/
+       └── saved_models/
+           └── icassp_2022/
+               └── nmp.onnx
+   ```
+3. Place the downloaded `nmp.onnx` file in the `icassp_2022` folder
 
-**Option B: Set up from scratch**
-```bash
-# Clone Basic Pitch
-git clone https://github.com/spotify/basic-pitch.git
-
-# Download the ONNX model from the Basic Pitch releases
-# Place it at: basic-pitch/basic_pitch/saved_models/icassp_2022/nmp.onnx
-```
+**Alternative:** If you have the basic-pitch repository cloned elsewhere, you can copy the entire folder structure to the application directory.
 
 ### 2. Building the Application
 
@@ -65,11 +71,6 @@ git clone https://github.com/spotify/basic-pitch.git
 dotnet build GuitarTrainer.sln
 ```
 
-**Note**: The current implementation includes a placeholder for Basic Pitch integration. 
-To enable actual audio analysis, you need to:
-1. Copy the basic-pitch-experiment project to this repository
-2. Update the project reference in GuitarTrainer.Infrastructure.csproj
-3. Or manually integrate the BasicPitchModel class into the Infrastructure project
 
 ## Running the Application
 
@@ -79,16 +80,14 @@ dotnet run --project src/GuitarTrainer.UI/GuitarTrainer.UI.csproj
 
 ## Usage
 
-1. **Load a Music Score**: Click "Browse Score..." and select a MIDI file
-2. **Load Audio Recording**: Click "Browse Audio..." and select your guitar recording (WAV, MP3, M4A)
-3. **Configure Parameters**:
-   - Select difficulty level (affects timing tolerance)
-   - Adjust note detection threshold if needed
-4. **Analyze**: Click "Analyze Performance" to process
-5. **View Results**: 
-   - Overall score percentage
-   - Pitch and timing accuracy breakdown
-   - Visual comparison of expected vs. detected notes
+See the [User Guide](USER_GUIDE.md) for detailed instructions.
+
+### Quick Start
+1. **Generate a test MIDI**: File → Generate Test MIDI → Choose an option
+2. **Or load your own**: Click "Browse Score..." and select a MIDI file
+3. **Load audio**: Click "Browse Audio..." and select your guitar recording
+4. **Analyze**: Click "Analyze Performance"
+5. **Review results**: Check your score and see the visual comparison
 
 ## Scoring System
 

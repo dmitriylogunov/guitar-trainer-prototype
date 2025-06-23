@@ -84,7 +84,19 @@ namespace GuitarTrainer.UI
 
             // Infrastructure services
             services.AddSingleton<IAudioAnalyzer, BasicPitchAudioAnalyzer>();
-            services.AddSingleton<IScoreParser, MidiScoreParser>();
+            
+            // Configure composite score parser
+            services.AddSingleton<IScoreParser>(provider =>
+            {
+                var compositeParser = new CompositeScoreParser();
+                
+                // Register individual parsers
+                compositeParser.RegisterParser(new MidiScoreParser());
+                // Future: compositeParser.RegisterParser(new MusicXmlScoreParser());
+                // Future: compositeParser.RegisterParser(new GuitarProScoreParser());
+                
+                return compositeParser;
+            });
 
             // Application services
             services.AddSingleton<PerformanceAnalysisService>();

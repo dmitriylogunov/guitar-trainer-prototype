@@ -110,11 +110,27 @@ sequenceDiagram
 
 ## Score Format Support
 
-### Phase 1 (MVP)
-- **MusicXML**: Industry standard, good library support
-- **MIDI**: Simple, already have code to generate it
+The application uses a **Composite Pattern** for score parsing, making it easy to add new formats without changing the core application logic.
 
-### Phase 2
+### Current Implementation
+- **MIDI (.mid, .midi)**: Full support with built-in test generator
+- **Composite Score Parser**: Manages multiple format parsers
+- **Dynamic file filters**: Automatically generated based on registered parsers
+
+### Adding New Formats
+To add support for a new score format:
+1. Create a new class implementing `IScoreParser`
+2. Register it in `App.xaml.cs`:
+   ```csharp
+   compositeParser.RegisterParser(new YourFormatParser());
+   ```
+3. The UI automatically supports the new format
+
+### Phase 1 (MVP) ✅
+- **MIDI**: Complete with parser and test generator
+
+### Phase 2 (Planned)
+- **MusicXML**: Industry standard, good library support
 - **Guitar Pro files**: Popular among guitarists
 - **ABC notation**: Text-based, easy to parse
 - **Custom JSON format**: For user-created exercises

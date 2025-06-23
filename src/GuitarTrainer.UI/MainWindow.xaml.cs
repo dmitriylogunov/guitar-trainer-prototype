@@ -9,6 +9,7 @@ using GuitarTrainer.Application.Services;
 using GuitarTrainer.Domain.Models;
 using GuitarTrainer.Domain.Interfaces;
 using GuitarTrainer.UI.Controls;
+using GuitarTrainer.Infrastructure.FileIO;
 
 namespace GuitarTrainer.UI
 {
@@ -56,10 +57,13 @@ namespace GuitarTrainer.UI
 
         private void BrowseScoreButton_Click(object sender, RoutedEventArgs e)
         {
+            var compositeParser = _scoreParser as CompositeScoreParser;
+            var filter = compositeParser?.GetSupportedFormatsFilter() ?? "MIDI Files (*.mid;*.midi)|*.mid;*.midi|All Files (*.*)|*.*";
+            
             var dialog = new OpenFileDialog
             {
                 Title = "Select Music Score",
-                Filter = "MIDI Files (*.mid;*.midi)|*.mid;*.midi|All Files (*.*)|*.*"
+                Filter = filter
             };
 
             if (dialog.ShowDialog() == true)
@@ -212,6 +216,135 @@ namespace GuitarTrainer.UI
             ErrorLogTextBox.Clear();
             ErrorLogExpander.Visibility = Visibility.Collapsed;
             StatusText.Text = "Error log cleared";
+        }
+
+        private void GenerateScale_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new SaveFileDialog
+                {
+                    Title = "Save C Major Scale MIDI",
+                    Filter = "MIDI Files (*.mid)|*.mid",
+                    FileName = "C_Major_Scale.mid"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    TestMidiGenerator.GenerateScaleExercise(dialog.FileName);
+                    ScoreFileTextBox.Text = dialog.FileName;
+                    UpdateAnalyzeButtonState();
+                    StatusText.Text = "Generated C Major Scale exercise";
+                }
+            }
+            catch (Exception ex)
+            {
+                LogError($"Failed to generate scale: {ex.Message}");
+            }
+        }
+
+        private void GenerateChords_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new SaveFileDialog
+                {
+                    Title = "Save Chord Progression MIDI",
+                    Filter = "MIDI Files (*.mid)|*.mid",
+                    FileName = "Chord_Progression.mid"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    TestMidiGenerator.GenerateChordProgression(dialog.FileName);
+                    ScoreFileTextBox.Text = dialog.FileName;
+                    UpdateAnalyzeButtonState();
+                    StatusText.Text = "Generated chord progression exercise";
+                }
+            }
+            catch (Exception ex)
+            {
+                LogError($"Failed to generate chords: {ex.Message}");
+            }
+        }
+
+        private void GenerateMelody_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new SaveFileDialog
+                {
+                    Title = "Save Twinkle Twinkle MIDI",
+                    Filter = "MIDI Files (*.mid)|*.mid",
+                    FileName = "Twinkle_Twinkle.mid"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    TestMidiGenerator.GenerateSimpleMelody(dialog.FileName, "Twinkle Twinkle Little Star");
+                    ScoreFileTextBox.Text = dialog.FileName;
+                    UpdateAnalyzeButtonState();
+                    StatusText.Text = "Generated Twinkle Twinkle Little Star";
+                }
+            }
+            catch (Exception ex)
+            {
+                LogError($"Failed to generate melody: {ex.Message}");
+            }
+        }
+
+        private void Exit_Click(object sender, RoutedEventArgs e)
+        {
+            System.Windows.Application.Current.Shutdown();
+        }
+
+        private void SetupModel_Click(object sender, RoutedEventArgs e)
+        {
+            var modelPath = Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory,
+                "basic-pitch",
+                "basic_pitch",
+                "saved_models",
+                "icassp_2022",
+                "nmp.onnx"
+            );
+            
+            var modelDir = Path.GetDirectoryName(modelPath);
+            var message = $"Basic Pitch Model Setup\n\n" +
+                          $"The application requires the Basic Pitch ONNX model to analyze audio.\n\n" +
+                          $"Expected location:\n{modelPath}\n\n" +
+                          $"To set up the model:\n" +
+                          $"1. Download nmp.onnx from:\n" +
+                          $"   https://github.com/spotify/basic-pitch/tree/main/basic_pitch/saved_models/icassp_2022\n\n" +
+                          $"2. Create this directory:\n{modelDir}\n\n" +
+                          $"3. Place the nmp.onnx file there\n\n" +
+                          $"Model exists: {(File.Exists(modelPath) ? "Yes ✓" : "No ✗")}";
+            
+            MessageBox.Show(message, "Basic Pitch Model Setup", MessageBoxButton.OK, MessageBoxImage.Information);
+            
+            // Open the directory if it exists
+            if (Directory.Exists(modelDir))
+            {
+                System.Diagnostics.Process.Start("explorer.exe", modelDir);
+            }
+            else if (Directory.Exists(Path.GetDirectoryName(modelDir)))
+            {
+                System.Diagnostics.Process.Start("explorer.exe", Path.GetDirectoryName(modelDir)!);
+            }
+        }
+
+        private void About_Click(object sender, RoutedEventArgs e)
+        {
+            MessageBox.Show(
+                "Guitar Trainer Prototype\n\n" +
+                "A guitar training application that analyzes your performance\n" +
+                "against sheet music using Spotify's Basic Pitch model.\n\n" +
+                "Created as a prototype for guitar learning and scoring.\n\n" +
+                "Note detection powered by Basic Pitch:\n" +
+                "https://github.com/spotify/basic-pitch",
+                "About Guitar Trainer",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
         }
     }
 }
