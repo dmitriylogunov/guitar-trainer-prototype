@@ -31,7 +31,7 @@ See `architecture.md` for detailed architecture documentation.
 
 ## Prerequisites
 
-- .NET 6.0 SDK or later
+- .NET 8.0 SDK
 - Windows OS (for WPF)
 - Basic Pitch ONNX model and experiment code (see setup instructions)
 
@@ -118,7 +118,7 @@ GuitarTrainer/
 
 ## Technical Stack
 
-- **Framework**: .NET 6.0 with WPF
+- **Framework**: .NET 8.0 with WPF
 - **Audio Processing**: NAudio + Basic Pitch ONNX
 - **MIDI Parsing**: Melanchall.DryWetMidi
 - **ML Runtime**: Microsoft.ML.OnnxRuntime
