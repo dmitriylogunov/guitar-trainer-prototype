@@ -113,3 +113,6 @@ Thumbs.db
 # JetBrains Rider
 .idea/
 *.sln.iml
+
+#VS Code
+.vscode

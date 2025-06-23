@@ -1,3 +1,4 @@
+using System;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using GuitarTrainer.Application.Services;
@@ -11,17 +12,69 @@ namespace GuitarTrainer.UI
     public partial class App : System.Windows.Application
     {
         private ServiceProvider? _serviceProvider;
+        private MainWindow? _mainWindow;
+
+        public App()
+        {
+            // Handle unhandled exceptions
+            AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+            DispatcherUnhandledException += OnDispatcherUnhandledException;
+        }
+
+        private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
+        {
+            var exception = e.ExceptionObject as Exception;
+            var errorMessage = $"Unhandled exception:\n{exception?.GetType().Name}: {exception?.Message}\n\nStack Trace:\n{exception?.StackTrace}";
+            
+            if (_mainWindow != null)
+            {
+                _mainWindow.LogError(errorMessage);
+            }
+            else
+            {
+                // Fallback if main window is not available
+                MessageBox.Show(errorMessage, "Fatal Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void OnDispatcherUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
+        {
+            var errorMessage = $"UI Exception:\n{e.Exception.GetType().Name}: {e.Exception.Message}\n\nStack Trace:\n{e.Exception.StackTrace}";
+            
+            if (_mainWindow != null)
+            {
+                _mainWindow.LogError(errorMessage);
+                e.Handled = true;
+            }
+            else
+            {
+                // Fallback if main window is not available
+                MessageBox.Show(errorMessage, "UI Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                e.Handled = true;
+            }
+        }
 
         protected override void OnStartup(StartupEventArgs e)
         {
-            var serviceCollection = new ServiceCollection();
-            ConfigureServices(serviceCollection);
-            _serviceProvider = serviceCollection.BuildServiceProvider();
+            try
+            {
+                var serviceCollection = new ServiceCollection();
+                ConfigureServices(serviceCollection);
+                _serviceProvider = serviceCollection.BuildServiceProvider();
 
-            var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
-            mainWindow.Show();
+                _mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
+                _mainWindow.Show();
 
-            base.OnStartup(e);
+                base.OnStartup(e);
+            }
+            catch (Exception ex)
+            {
+                var errorMessage = $"Startup Error:\n{ex.GetType().Name}: {ex.Message}\n\nStack Trace:\n{ex.StackTrace}";
+                
+                // Always show startup errors in a message box since the main window might not be available
+                MessageBox.Show(errorMessage, "Startup Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown();
+            }
         }
 
         private void ConfigureServices(IServiceCollection services)

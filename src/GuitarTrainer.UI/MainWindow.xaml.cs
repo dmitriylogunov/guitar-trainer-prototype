@@ -24,11 +24,25 @@ namespace GuitarTrainer.UI
 
         public MainWindow(PerformanceAnalysisService analysisService, IAudioAnalyzer audioAnalyzer, IScoreParser scoreParser)
         {
-            InitializeComponent();
-            _analysisService = analysisService;
-            _audioAnalyzer = audioAnalyzer;
-            _scoreParser = scoreParser;
-            InitializeVisualizations();
+            try
+            {
+                InitializeComponent();
+                _analysisService = analysisService;
+                _audioAnalyzer = audioAnalyzer;
+                _scoreParser = scoreParser;
+                InitializeVisualizations();
+                
+                // Add event handlers to track window lifecycle
+                this.Loaded += (s, e) => System.Diagnostics.Debug.WriteLine("MainWindow Loaded");
+                this.Closing += (s, e) => System.Diagnostics.Debug.WriteLine($"MainWindow Closing: Cancel={e.Cancel}");
+                this.Closed += (s, e) => System.Diagnostics.Debug.WriteLine("MainWindow Closed");
+            }
+            catch (Exception ex)
+            {
+                var errorMessage = $"Error initializing MainWindow:\n{ex.GetType().Name}: {ex.Message}\n\nStack Trace:\n{ex.StackTrace}";
+                LogError(errorMessage);
+                throw;
+            }
         }
 
         private void InitializeVisualizations()
@@ -108,9 +122,9 @@ namespace GuitarTrainer.UI
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error during analysis: {ex.Message}", "Analysis Error", 
-                    MessageBoxButton.OK, MessageBoxImage.Error);
-                StatusText.Text = "Analysis failed";
+                var errorMessage = $"Analysis Error:\n{ex.GetType().Name}: {ex.Message}\n\nStack Trace:\n{ex.StackTrace}";
+                LogError(errorMessage);
+                StatusText.Text = "Analysis failed - see error log";
             }
             finally
             {
@@ -167,6 +181,37 @@ namespace GuitarTrainer.UI
             if (score >= 0.9) return Brushes.Green;
             if (score >= 0.7) return Brushes.Orange;
             return Brushes.Red;
+        }
+
+        public void LogError(string message)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                ErrorLogExpander.Visibility = Visibility.Visible;
+                ErrorLogExpander.IsExpanded = true;
+                
+                var timestamp = DateTime.Now.ToString("HH:mm:ss");
+                var logEntry = $"[{timestamp}] {message}\n\n";
+                
+                ErrorLogTextBox.AppendText(logEntry);
+                ErrorLogTextBox.ScrollToEnd();
+            });
+        }
+
+        private void CopyErrorLogButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (!string.IsNullOrEmpty(ErrorLogTextBox.Text))
+            {
+                Clipboard.SetText(ErrorLogTextBox.Text);
+                StatusText.Text = "Error log copied to clipboard";
+            }
+        }
+
+        private void ClearErrorLogButton_Click(object sender, RoutedEventArgs e)
+        {
+            ErrorLogTextBox.Clear();
+            ErrorLogExpander.Visibility = Visibility.Collapsed;
+            StatusText.Text = "Error log cleared";
         }
     }
 }
