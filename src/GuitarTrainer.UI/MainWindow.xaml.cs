@@ -107,6 +107,10 @@ namespace GuitarTrainer.UI
         {
             try
             {
+                LogDebug("=== Starting Performance Analysis ===");
+                LogDebug($"Score file: {ScoreFileTextBox.Text}");
+                LogDebug($"Audio file: {AudioFileTextBox.Text}");
+                
                 // Update UI state
                 AnalyzeButton.IsEnabled = false;
                 ProgressBar.Visibility = Visibility.Visible;
@@ -213,23 +217,13 @@ namespace GuitarTrainer.UI
         {
             Dispatcher.Invoke(() =>
             {
-                // Check if the checkbox exists and is checked, or show debug by default
-                bool showDebug = true;
-                if (DebugCheckBox != null)
-                {
-                    showDebug = DebugCheckBox.IsChecked == true;
-                }
+                ErrorLogExpander.Visibility = Visibility.Visible;
                 
-                if (showDebug)
-                {
-                    ErrorLogExpander.Visibility = Visibility.Visible;
-                    
-                    var timestamp = DateTime.Now.ToString("HH:mm:ss.fff");
-                    var logEntry = $"[{timestamp}] DEBUG: {message}\n";
-                    
-                    ErrorLogTextBox.AppendText(logEntry);
-                    ErrorLogTextBox.ScrollToEnd();
-                }
+                var timestamp = DateTime.Now.ToString("HH:mm:ss.fff");
+                var logEntry = $"[{timestamp}] DEBUG: {message}\n";
+                
+                ErrorLogTextBox.AppendText(logEntry);
+                ErrorLogTextBox.ScrollToEnd();
             });
         }
 

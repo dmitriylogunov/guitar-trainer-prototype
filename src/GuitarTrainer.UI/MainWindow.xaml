@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Guitar Trainer - Performance Analyzer" Height="800" Width="1200">
+        Title="Guitar Trainer - Performance Analyzer" Height="950" Width="1200">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -203,8 +203,6 @@
                 
                 <StackPanel Grid.Row="1" Orientation="Horizontal" 
                             HorizontalAlignment="Right" Margin="5">
-                    <CheckBox x:Name="DebugCheckBox" Content="Show Debug" 
-                              VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <Button x:Name="CopyErrorLogButton" Content="Copy Log" 
                             Width="80" Margin="0,0,5,0" Click="CopyErrorLogButton_Click"/>
                     <Button x:Name="ClearErrorLogButton" Content="Clear" 
