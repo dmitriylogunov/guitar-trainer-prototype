@@ -1,0 +1,74 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{B4C4F4E0-3D3B-4C3C-9C3C-3C3C3C3C3C3C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GuitarTrainer.Domain", "src\GuitarTrainer.Domain\GuitarTrainer.Domain.csproj", "{A1A1A1A1-1111-1111-1111-111111111111}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GuitarTrainer.Application", "src\GuitarTrainer.Application\GuitarTrainer.Application.csproj", "{B2B2B2B2-2222-2222-2222-222222222222}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GuitarTrainer.Infrastructure", "src\GuitarTrainer.Infrastructure\GuitarTrainer.Infrastructure.csproj", "{C3C3C3C3-3333-3333-3333-333333333333}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GuitarTrainer.UI", "src\GuitarTrainer.UI\GuitarTrainer.UI.csproj", "{D4D4D4D4-4444-4444-4444-444444444444}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{E5E5E5E5-5555-5555-5555-555555555555}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GuitarTrainer.Domain.Tests", "tests\GuitarTrainer.Domain.Tests\GuitarTrainer.Domain.Tests.csproj", "{F6F6F6F6-6666-6666-6666-666666666666}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GuitarTrainer.Application.Tests", "tests\GuitarTrainer.Application.Tests\GuitarTrainer.Application.Tests.csproj", "{A7A7A7A7-7777-7777-7777-777777777777}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GuitarTrainer.Infrastructure.Tests", "tests\GuitarTrainer.Infrastructure.Tests\GuitarTrainer.Infrastructure.Tests.csproj", "{B8B8B8B8-8888-8888-8888-888888888888}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A1A1A1A1-1111-1111-1111-111111111111}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1A1A1A1-1111-1111-1111-111111111111}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1A1A1A1-1111-1111-1111-111111111111}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1A1A1A1-1111-1111-1111-111111111111}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B2B2B2B2-2222-2222-2222-222222222222}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B2B2B2B2-2222-2222-2222-222222222222}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B2B2B2B2-2222-2222-2222-222222222222}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B2B2B2B2-2222-2222-2222-222222222222}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C3C3C3C3-3333-3333-3333-333333333333}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C3C3C3C3-3333-3333-3333-333333333333}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C3C3C3C3-3333-3333-3333-333333333333}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C3C3C3C3-3333-3333-3333-333333333333}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D4D4D4D4-4444-4444-4444-444444444444}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D4D4D4D4-4444-4444-4444-444444444444}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D4D4D4D4-4444-4444-4444-444444444444}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D4D4D4D4-4444-4444-4444-444444444444}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F6F6F6F6-6666-6666-6666-666666666666}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F6F6F6F6-6666-6666-6666-666666666666}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F6F6F6F6-6666-6666-6666-666666666666}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F6F6F6F6-6666-6666-6666-666666666666}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A7A7A7A7-7777-7777-7777-777777777777}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A7A7A7A7-7777-7777-7777-777777777777}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A7A7A7A7-7777-7777-7777-777777777777}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A7A7A7A7-7777-7777-7777-777777777777}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B8B8B8B8-8888-8888-8888-888888888888}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B8B8B8B8-8888-8888-8888-888888888888}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B8B8B8B8-8888-8888-8888-888888888888}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B8B8B8B8-8888-8888-8888-888888888888}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{A1A1A1A1-1111-1111-1111-111111111111} = {B4C4F4E0-3D3B-4C3C-9C3C-3C3C3C3C3C3C}
+		{B2B2B2B2-2222-2222-2222-222222222222} = {B4C4F4E0-3D3B-4C3C-9C3C-3C3C3C3C3C3C}
+		{C3C3C3C3-3333-3333-3333-333333333333} = {B4C4F4E0-3D3B-4C3C-9C3C-3C3C3C3C3C3C}
+		{D4D4D4D4-4444-4444-4444-444444444444} = {B4C4F4E0-3D3B-4C3C-9C3C-3C3C3C3C3C3C}
+		{F6F6F6F6-6666-6666-6666-666666666666} = {E5E5E5E5-5555-5555-5555-555555555555}
+		{A7A7A7A7-7777-7777-7777-777777777777} = {E5E5E5E5-5555-5555-5555-555555555555}
+		{B8B8B8B8-8888-8888-8888-888888888888} = {E5E5E5E5-5555-5555-5555-555555555555}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {C9C9C9C9-9999-9999-9999-999999999999}
+	EndGlobalSection
+EndGlobal
