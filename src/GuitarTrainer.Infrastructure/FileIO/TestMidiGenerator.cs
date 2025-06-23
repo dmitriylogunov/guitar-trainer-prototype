@@ -11,9 +11,15 @@ namespace GuitarTrainer.Infrastructure.FileIO
             var midiFile = new MidiFile();
             var trackChunk = new TrackChunk();
             midiFile.Chunks.Add(trackChunk);
+            
+            // Set time division (480 ticks per quarter note is standard)
+            midiFile.TimeDivision = new TicksPerQuarterNoteTimeDivision(480);
 
             // Set tempo
-            var tempoMap = TempoMap.Create(Tempo.FromBeatsPerMinute(tempo));
+            trackChunk.Events.Add(new SetTempoEvent(tempo.ToMicrosecondsPerQuarterNote()));
+            trackChunk.Events.Add(new SequenceTrackNameEvent("C Major Scale Exercise"));
+            
+            var tempoMap = TempoMap.Create(midiFile.TimeDivision, Tempo.FromBeatsPerMinute(tempo));
             
             using (var notesManager = trackChunk.ManageNotes())
             {
@@ -24,25 +30,24 @@ namespace GuitarTrainer.Infrastructure.FileIO
                 
                 for (int i = 0; i < scale.Length; i++)
                 {
+                    // Create note with proper timing
+                    var startTime = TimeConverter.ConvertFrom(
+                        new MetricTimeSpan(0, 0, 0, i * 500), // Start time in milliseconds
+                        tempoMap);
+                    var length = TimeConverter.ConvertFrom(
+                        new MetricTimeSpan(0, 0, 0, 450), // Note duration (slightly shorter for separation)
+                        tempoMap);
+                    
                     var note = new Note(
                         (SevenBitNumber)(rootNote + scale[i]),
-                        LengthConverter.ConvertFrom(
-                            new MetricTimeSpan(0, 0, 0, 500), // 500ms per note
-                            i * 500,
-                            tempoMap),
-                        i * 500);
+                        length,
+                        startTime);
                     
                     notes.Add(note);
                 }
                 
                 notesManager.Objects.Add(notes);
             }
-
-            // Add tempo change
-            trackChunk.Events.Insert(0, new SetTempoEvent(tempo.ToMicrosecondsPerQuarterNote()));
-            
-            // Add track name
-            trackChunk.Events.Insert(0, new SequenceTrackNameEvent("C Major Scale Exercise"));
 
             midiFile.Write(outputPath, overwriteFile: true);
         }
@@ -52,8 +57,15 @@ namespace GuitarTrainer.Infrastructure.FileIO
             var midiFile = new MidiFile();
             var trackChunk = new TrackChunk();
             midiFile.Chunks.Add(trackChunk);
+            
+            // Set time division
+            midiFile.TimeDivision = new TicksPerQuarterNoteTimeDivision(480);
 
-            var tempoMap = TempoMap.Create(Tempo.FromBeatsPerMinute(tempo));
+            // Set tempo
+            trackChunk.Events.Add(new SetTempoEvent(tempo.ToMicrosecondsPerQuarterNote()));
+            trackChunk.Events.Add(new SequenceTrackNameEvent("Chord Progression Exercise"));
+            
+            var tempoMap = TempoMap.Create(midiFile.TimeDivision, Tempo.FromBeatsPerMinute(tempo));
             
             using (var notesManager = trackChunk.ManageNotes())
             {
@@ -71,10 +83,12 @@ namespace GuitarTrainer.Infrastructure.FileIO
                 
                 for (int chordIndex = 0; chordIndex < chords.Length; chordIndex++)
                 {
-                    var startTime = chordIndex * 1000; // 1 second per chord
-                    var length = LengthConverter.ConvertFrom(
+                    // Convert time to MIDI ticks
+                    var startTime = TimeConverter.ConvertFrom(
+                        new MetricTimeSpan(0, 0, 0, chordIndex * 1000), // 1 second per chord
+                        tempoMap);
+                    var length = TimeConverter.ConvertFrom(
                         new MetricTimeSpan(0, 0, 0, 900), // 900ms duration
-                        startTime,
                         tempoMap);
                     
                     foreach (var noteNumber in chords[chordIndex])
@@ -91,9 +105,6 @@ namespace GuitarTrainer.Infrastructure.FileIO
                 notesManager.Objects.Add(notes);
             }
 
-            trackChunk.Events.Insert(0, new SetTempoEvent(tempo.ToMicrosecondsPerQuarterNote()));
-            trackChunk.Events.Insert(0, new SequenceTrackNameEvent("Chord Progression Exercise"));
-
             midiFile.Write(outputPath, overwriteFile: true);
         }
 
@@ -102,8 +113,15 @@ namespace GuitarTrainer.Infrastructure.FileIO
             var midiFile = new MidiFile();
             var trackChunk = new TrackChunk();
             midiFile.Chunks.Add(trackChunk);
+            
+            // Set time division
+            midiFile.TimeDivision = new TicksPerQuarterNoteTimeDivision(480);
 
-            var tempoMap = TempoMap.Create(Tempo.FromBeatsPerMinute(tempo));
+            // Set tempo
+            trackChunk.Events.Add(new SetTempoEvent(tempo.ToMicrosecondsPerQuarterNote()));
+            trackChunk.Events.Add(new SequenceTrackNameEvent(title));
+            
+            var tempoMap = TempoMap.Create(midiFile.TimeDivision, Tempo.FromBeatsPerMinute(tempo));
             
             using (var notesManager = trackChunk.ManageNotes())
             {
@@ -129,28 +147,28 @@ namespace GuitarTrainer.Infrastructure.FileIO
                     (note: 60, duration: 1000), // C (longer)
                 };
                 
-                int currentTime = 0;
-                foreach (var (noteNumber, duration) in melody)
+                int currentTimeMs = 0;
+                foreach (var (noteNumber, durationMs) in melody)
                 {
-                    var length = LengthConverter.ConvertFrom(
-                        new MetricTimeSpan(0, 0, 0, duration),
-                        currentTime,
+                    // Convert milliseconds to MIDI ticks
+                    var startTime = TimeConverter.ConvertFrom(
+                        new MetricTimeSpan(0, 0, 0, currentTimeMs),
+                        tempoMap);
+                    var length = TimeConverter.ConvertFrom(
+                        new MetricTimeSpan(0, 0, 0, durationMs * 9 / 10), // 90% of duration for note separation
                         tempoMap);
                     
                     var note = new Note(
                         (SevenBitNumber)noteNumber,
                         length,
-                        currentTime);
+                        startTime);
                     
                     notes.Add(note);
-                    currentTime += duration;
+                    currentTimeMs += durationMs;
                 }
                 
                 notesManager.Objects.Add(notes);
             }
-
-            trackChunk.Events.Insert(0, new SetTempoEvent(tempo.ToMicrosecondsPerQuarterNote()));
-            trackChunk.Events.Insert(0, new SequenceTrackNameEvent(title));
 
             midiFile.Write(outputPath, overwriteFile: true);
         }
