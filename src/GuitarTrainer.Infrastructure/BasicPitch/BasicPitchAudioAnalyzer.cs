@@ -37,8 +37,7 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
         {
             _modelPath = modelPath ?? Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory,
-                "basic-pitch",
-                "basic_pitch",
+                "BasicPitch",
                 "saved_models",
                 "icassp_2022",
                 "nmp.onnx"
@@ -315,11 +314,11 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
                     var modelDir = Path.GetDirectoryName(_modelPath);
                     throw new FileNotFoundException(
                         $"Basic Pitch ONNX model not found at: {_modelPath}\n\n" +
-                        "To fix this:\n" +
-                        "1. Download the model from: https://github.com/spotify/basic-pitch/tree/main/basic_pitch/saved_models/icassp_2022\n" +
-                        "2. Create the directory structure: {modelDir}\n" +
-                        "3. Place the 'nmp.onnx' file in that directory\n\n" +
-                        "Alternatively, copy the entire 'basic-pitch' folder from your basic-pitch-experiment to the application directory.");
+                        "The model should be included with the application.\n" +
+                        "If the model is missing, please:\n" +
+                        "1. Reinstall the application\n" +
+                        "2. Or report this issue\n\n" +
+                        $"Expected directory: {modelDir}");
                 }
                 
                 _session = new InferenceSession(_modelPath);

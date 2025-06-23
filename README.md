@@ -39,33 +39,8 @@ See `architecture.md` for detailed architecture documentation.
 
 - .NET 8.0 SDK
 - Windows OS (for WPF)
-- Basic Pitch ONNX model and experiment code (see setup instructions)
 
-## Setup Instructions
-
-### 1. Basic Pitch Model Setup
-
-The application requires the Basic Pitch ONNX model for audio analysis.
-
-**Quick Setup:**
-1. Run the application and go to **Help → Setup Basic Pitch Model**
-2. Follow the instructions to download and place the model file
-
-**Manual Setup:**
-1. Download `nmp.onnx` from: https://github.com/spotify/basic-pitch/tree/main/basic_pitch/saved_models/icassp_2022
-2. Create this directory structure in your build output folder:
-   ```
-   basic-pitch/
-   └── basic_pitch/
-       └── saved_models/
-           └── icassp_2022/
-               └── nmp.onnx
-   ```
-3. Place the downloaded `nmp.onnx` file in the `icassp_2022` folder
-
-**Alternative:** If you have the basic-pitch repository cloned elsewhere, you can copy the entire folder structure to the application directory.
-
-### 2. Building the Application
+## Building the Application
 
 ```bash
 dotnet build GuitarTrainer.sln

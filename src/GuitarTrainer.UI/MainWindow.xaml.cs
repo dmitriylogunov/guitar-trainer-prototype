@@ -302,34 +302,26 @@ namespace GuitarTrainer.UI
         {
             var modelPath = Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory,
-                "basic-pitch",
-                "basic_pitch",
+                "BasicPitch",
                 "saved_models",
                 "icassp_2022",
                 "nmp.onnx"
             );
             
             var modelDir = Path.GetDirectoryName(modelPath);
-            var message = $"Basic Pitch Model Setup\n\n" +
-                          $"The application requires the Basic Pitch ONNX model to analyze audio.\n\n" +
-                          $"Expected location:\n{modelPath}\n\n" +
-                          $"To set up the model:\n" +
-                          $"1. Download nmp.onnx from:\n" +
-                          $"   https://github.com/spotify/basic-pitch/tree/main/basic_pitch/saved_models/icassp_2022\n\n" +
-                          $"2. Create this directory:\n{modelDir}\n\n" +
-                          $"3. Place the nmp.onnx file there\n\n" +
-                          $"Model exists: {(File.Exists(modelPath) ? "Yes ✓" : "No ✗")}";
+            var message = $"Basic Pitch Model Status\n\n" +
+                          $"The Basic Pitch ONNX model is included with this application.\n\n" +
+                          $"Model location:\n{modelPath}\n\n" +
+                          $"Model status: {(File.Exists(modelPath) ? "✓ Ready" : "✗ Missing - Please reinstall the application")}\n\n" +
+                          $"If the model is missing, please reinstall the application\n" +
+                          $"or report an issue.";
             
-            MessageBox.Show(message, "Basic Pitch Model Setup", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(message, "Basic Pitch Model Status", MessageBoxButton.OK, MessageBoxImage.Information);
             
             // Open the directory if it exists
             if (Directory.Exists(modelDir))
             {
                 System.Diagnostics.Process.Start("explorer.exe", modelDir);
-            }
-            else if (Directory.Exists(Path.GetDirectoryName(modelDir)))
-            {
-                System.Diagnostics.Process.Start("explorer.exe", Path.GetDirectoryName(modelDir)!);
             }
         }
 
