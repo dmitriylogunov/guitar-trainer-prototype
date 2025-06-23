@@ -12,6 +12,12 @@
 3. User will report any build errors back to Claude
 
 ## Project Notes
-- This is a Guitar Trainer application using WPF (.NET 6.0)
-- Requires Basic Pitch ONNX model and experiment code to be copied separately
-- The Basic Pitch integration currently has a placeholder implementation
+- This is a Guitar Trainer application using WPF (.NET 8.0)
+- Basic Pitch ONNX model is now included in the project (BasicPitch/saved_models/icassp_2022/nmp.onnx)
+- The Basic Pitch integration is fully implemented
+
+## Important Code Guidelines
+- **NEVER** directly reference or import code from the `basic-pitch` or `basic-pitch-experiment` folders
+- These folders are for reference only - use their contents as examples to understand the implementation
+- All code must be self-contained within the GuitarTrainer project structure
+- When implementing features inspired by basic-pitch examples, rewrite the code to fit the project's architecture
