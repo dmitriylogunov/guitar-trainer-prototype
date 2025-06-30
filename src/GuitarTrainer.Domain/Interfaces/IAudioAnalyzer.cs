@@ -17,6 +17,6 @@ namespace GuitarTrainer.Domain.Interfaces
         public bool UseOnsetForNoteSplitting { get; set; } = true;
         public bool AutoApplySigmoid { get; set; } = true;
         public int OverlappingFrames { get; set; } = 30;
-        public int MinFramesBetweenOnsets { get; set; } = 3; // Reduced from 5 to allow closer note splits
+        public int MinFramesBetweenOnsets { get; set; } = 5; // Set to 5 frames as optimal value
     }
 }
