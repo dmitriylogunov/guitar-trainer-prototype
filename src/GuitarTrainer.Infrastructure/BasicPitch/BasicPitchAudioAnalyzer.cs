@@ -220,7 +220,16 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
             
             // Extract onset activations
             var onsetOutput = results.First(r => r.Name == OUTPUT_ONSET);
-            var onsetActivations = ((Tensor<float>)onsetOutput.Value).ToArray();
+            var onsetTensor = (Tensor<float>)onsetOutput.Value;
+            var onsetActivations = onsetTensor.ToArray();
+            
+            // Debug: Check onset tensor stats
+            var onsetShape = onsetTensor.Dimensions.ToArray();
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Onset tensor shape: [{string.Join(", ", onsetShape)}]");
+            float minOnset = onsetActivations.Min();
+            float maxOnset = onsetActivations.Max();
+            float avgOnset = onsetActivations.Average();
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Raw onset activations: min={minOnset:F3}, max={maxOnset:F3}, avg={avgOnset:F3}");
             
             // Apply sigmoid to onset activations if needed
             if (needsSigmoid && Parameters.AutoApplySigmoid)
@@ -229,6 +238,12 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
                 {
                     onsetActivations[i] = Sigmoid(onsetActivations[i]);
                 }
+                
+                // Recalculate stats after sigmoid
+                minOnset = onsetActivations.Min();
+                maxOnset = onsetActivations.Max();
+                avgOnset = onsetActivations.Average();
+                DebugLog?.Invoke($"[BasicPitchAnalyzer] After sigmoid onset: min={minOnset:F3}, max={maxOnset:F3}, avg={avgOnset:F3}");
             }
             
             // Detect notes from activations
@@ -245,8 +260,9 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
             for (int pitch = 0; pitch < PIANO_KEYS; pitch++)
             {
                 var activeFrames = new List<(int frame, float confidence)>();
+                var onsetFrames = new List<(int frame, float onset)>();
                 
-                // Find frames where this pitch is active
+                // Find frames where this pitch is active and collect onset information
                 // The tensor format is [batch, frames, pitches] so we need to index as [0, frame, pitch]
                 // But since it's flattened, the index is: frame * PIANO_KEYS + pitch
                 for (int frame = 0; frame < framesPerActivation; frame++)
@@ -264,12 +280,62 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
                     {
                         activeFrames.Add((frame, activation));
                     }
+                    
+                    // Collect onset information
+                    if (onsetActivations != null && onsetActivations.Length > index)
+                    {
+                        float onset = onsetActivations[index];
+                        
+                        // Check both absolute threshold and relative change
+                        bool isOnset = onset > Parameters.OnsetThreshold;
+                        
+                        // Also check for significant increase compared to previous frame
+                        if (!isOnset && frame > 0)
+                        {
+                            int prevIndex = (frame - 1) * PIANO_KEYS + pitch;
+                            if (prevIndex >= 0 && prevIndex < onsetActivations.Length)
+                            {
+                                float prevOnset = onsetActivations[prevIndex];
+                                float onsetDelta = onset - prevOnset;
+                                // Consider it an onset if there's a significant increase
+                                if (onsetDelta > 0.2f && onset > 0.2f)
+                                {
+                                    isOnset = true;
+                                    if (pitch == 39 || pitch == 40 || pitch == 41)
+                                    {
+                                        DebugLog?.Invoke($"[BasicPitchAnalyzer] Onset by delta: MIDI {21 + pitch}, frame {frame}, onset={onset:F3}, delta={onsetDelta:F3}");
+                                    }
+                                }
+                            }
+                        }
+                        
+                        if (isOnset)
+                        {
+                            onsetFrames.Add((frame, onset));
+                            
+                            // Debug onset detection for specific notes
+                            if (pitch == 39 || pitch == 40 || pitch == 41) // MIDI 60, 61, 62 (C, C#, D)
+                            {
+                                int midiNote = 21 + pitch;
+                                DebugLog?.Invoke($"[BasicPitchAnalyzer] Onset detected: MIDI {midiNote}, frame {frame}, onset={onset:F3}");
+                            }
+                        }
+                    }
                 }
                 
-                // Group consecutive frames into notes
+                // Group consecutive frames into notes, considering onsets for splitting
                 if (activeFrames.Any())
                 {
-                    var noteSegments = GroupConsecutiveFrames(activeFrames);
+                    var noteSegments = Parameters.UseOnsetForNoteSplitting && onsetFrames.Any()
+                        ? GroupConsecutiveFramesWithOnsets(activeFrames, onsetFrames)
+                        : GroupConsecutiveFrames(activeFrames);
+                    
+                    // Log onset usage for debugging
+                    if (Parameters.UseOnsetForNoteSplitting && onsetFrames.Any() && noteSegments.Count > 1)
+                    {
+                        int midiNote = 21 + pitch;
+                        DebugLog?.Invoke($"[BasicPitchAnalyzer] Note MIDI {midiNote}: {onsetFrames.Count} onsets detected, {noteSegments.Count} segments created");
+                    }
                     
                     foreach (var segment in noteSegments)
                     {
@@ -294,6 +360,21 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
                     }
                 }
             }
+            
+            // Log onset statistics
+            int totalOnsetsDetected = 0;
+            for (int pitch = 0; pitch < PIANO_KEYS; pitch++)
+            {
+                for (int frame = 0; frame < framesPerActivation; frame++)
+                {
+                    int index = frame * PIANO_KEYS + pitch;
+                    if (onsetActivations != null && onsetActivations.Length > index && onsetActivations[index] > Parameters.OnsetThreshold)
+                    {
+                        totalOnsetsDetected++;
+                    }
+                }
+            }
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] Total onsets detected in window: {totalOnsetsDetected} (threshold={Parameters.OnsetThreshold})");
             
             DebugLog?.Invoke($"[BasicPitchAnalyzer] Window detected {notes.Count} notes total");
             return notes.OrderBy(n => n.StartTime).ToList();
@@ -328,6 +409,87 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
                 }
             }
             
+            segments.Add((currentStart, currentEnd, confidenceSum / confidenceCount));
+            return segments;
+        }
+
+        private List<(int startFrame, int endFrame, float avgConfidence)> GroupConsecutiveFramesWithOnsets(
+            List<(int frame, float confidence)> activeFrames,
+            List<(int frame, float onset)> onsetFrames)
+        {
+            var segments = new List<(int startFrame, int endFrame, float avgConfidence)>();
+            if (!activeFrames.Any()) return segments;
+            
+            // Create a HashSet of onset frames for quick lookup
+            var onsetFrameSet = new HashSet<int>(onsetFrames.Select(o => o.frame));
+            
+            // Debug logging
+            if (activeFrames.Count > 10) // Only log for longer sequences
+            {
+                DebugLog?.Invoke($"[BasicPitchAnalyzer] GroupWithOnsets: {activeFrames.Count} active frames, {onsetFrames.Count} onset frames");
+                DebugLog?.Invoke($"  Active frames range: {activeFrames.First().frame}-{activeFrames.Last().frame}");
+                if (onsetFrames.Any())
+                {
+                    DebugLog?.Invoke($"  Onset frames: {string.Join(", ", onsetFrames.Take(10).Select(o => o.frame))}...");
+                }
+            }
+            
+            int currentStart = activeFrames[0].frame;
+            int currentEnd = activeFrames[0].frame;
+            float confidenceSum = activeFrames[0].confidence;
+            int confidenceCount = 1;
+            int minFramesBetweenOnsets = Parameters.MinFramesBetweenOnsets; // Use parameter from settings
+            
+            for (int i = 1; i < activeFrames.Count; i++)
+            {
+                bool shouldSplit = false;
+                
+                // Check if there's a gap in activation
+                if (activeFrames[i].frame != currentEnd + 1)
+                {
+                    shouldSplit = true;
+                }
+                // Check if there's an onset within the continuous activation
+                else if (onsetFrameSet.Count > 0)
+                {
+                    // Look for onsets in a wider window around the current position
+                    // Check from a few frames before to a few frames after for timing variations
+                    int searchStart = Math.Max(currentEnd - 2, currentStart + minFramesBetweenOnsets);
+                    int searchEnd = Math.Min(activeFrames[i].frame + 2, activeFrames.Last().frame);
+                    
+                    for (int checkFrame = searchStart; checkFrame <= searchEnd; checkFrame++)
+                    {
+                        if (onsetFrameSet.Contains(checkFrame))
+                        {
+                            // Found an onset within continuous activation, split here
+                            shouldSplit = true;
+                            DebugLog?.Invoke($"[BasicPitchAnalyzer] Splitting note at onset frame {checkFrame} (segment: {currentStart}-{currentEnd}, search window: {searchStart}-{searchEnd})");
+                            break;
+                        }
+                    }
+                }
+                
+                if (shouldSplit)
+                {
+                    // End current segment
+                    segments.Add((currentStart, currentEnd, confidenceSum / confidenceCount));
+                    
+                    // Start new segment
+                    currentStart = activeFrames[i].frame;
+                    currentEnd = activeFrames[i].frame;
+                    confidenceSum = activeFrames[i].confidence;
+                    confidenceCount = 1;
+                }
+                else
+                {
+                    // Continue current segment
+                    currentEnd = activeFrames[i].frame;
+                    confidenceSum += activeFrames[i].confidence;
+                    confidenceCount++;
+                }
+            }
+            
+            // Add final segment
             segments.Add((currentStart, currentEnd, confidenceSum / confidenceCount));
             return segments;
         }
