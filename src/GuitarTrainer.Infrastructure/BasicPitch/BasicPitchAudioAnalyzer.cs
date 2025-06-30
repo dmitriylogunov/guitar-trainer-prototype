@@ -501,13 +501,18 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
             var merged = new List<DetectedNote>();
             var sorted = notes.OrderBy(n => n.MidiNote).ThenBy(n => n.StartTime).ToList();
             
+            DebugLog?.Invoke($"[BasicPitchAnalyzer] MergeOverlappingNotes: Processing {sorted.Count} notes");
+            
             foreach (var note in sorted)
             {
                 var lastMerged = merged.LastOrDefault(m => m.MidiNote == note.MidiNote);
                 
-                if (lastMerged != null && lastMerged.EndTime >= note.StartTime - 0.05f)
+                // Only merge if notes truly overlap, not just close together
+                // This preserves onset-based splits from window processing
+                if (lastMerged != null && lastMerged.EndTime > note.StartTime)
                 {
-                    // Extend the previous note
+                    // Extend the previous note only if there's actual overlap
+                    DebugLog?.Invoke($"[BasicPitchAnalyzer] Merging overlapping notes: MIDI {note.MidiNote}, {lastMerged.StartTime:F3}-{lastMerged.EndTime:F3}s with {note.StartTime:F3}-{note.EndTime:F3}s");
                     lastMerged.EndTime = Math.Max(lastMerged.EndTime, note.EndTime);
                     lastMerged.Confidence = Math.Max(lastMerged.Confidence, note.Confidence);
                 }

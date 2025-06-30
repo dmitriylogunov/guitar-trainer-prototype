@@ -204,10 +204,37 @@ namespace GuitarTrainer.UI.Controls
                     Text = note.NoteName,
                     FontSize = 10,
                     Foreground = Brushes.White,
-                    FontWeight = FontWeights.Bold
+                    FontWeight = FontWeights.Bold,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
                 };
-                Canvas.SetLeft(noteText, x + 2);
-                Canvas.SetTop(noteText, y - height / 2 + 2);
+                
+                // Measure the text to center it properly
+                noteText.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                var textWidth = noteText.DesiredSize.Width;
+                var textHeight = noteText.DesiredSize.Height;
+                
+                // Add a semi-transparent background for better readability
+                var textBackground = new Rectangle
+                {
+                    Width = textWidth + 4,
+                    Height = textHeight + 2,
+                    Fill = new SolidColorBrush(Color.FromArgb(180, 0, 0, 0)),
+                    RadiusX = 2,
+                    RadiusY = 2
+                };
+                
+                // Center the text and background in the note rectangle
+                var textX = x + (width - textWidth) / 2;
+                var textY = y - textHeight / 2;
+                
+                Canvas.SetLeft(textBackground, textX - 2);
+                Canvas.SetTop(textBackground, textY - 1);
+                Canvas.Children.Add(textBackground);
+                
+                Canvas.SetLeft(noteText, textX);
+                Canvas.SetTop(noteText, textY);
+                Canvas.SetZIndex(noteText, 1); // Ensure text is above background
                 Canvas.Children.Add(noteText);
             }
         }
