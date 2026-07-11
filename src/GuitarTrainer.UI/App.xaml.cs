@@ -5,6 +5,7 @@ using GuitarTrainer.Application.Services;
 using GuitarTrainer.Domain.Interfaces;
 using GuitarTrainer.Domain.Services;
 using GuitarTrainer.Infrastructure.BasicPitch;
+using GuitarTrainer.Infrastructure.Exercises;
 using GuitarTrainer.Infrastructure.FileIO;
 
 namespace GuitarTrainer.UI
@@ -97,6 +98,8 @@ namespace GuitarTrainer.UI
                 
                 return compositeParser;
             });
+
+            services.AddSingleton<IExerciseProvider, BuiltInExerciseProvider>();
 
             // Application services
             services.AddSingleton<PerformanceAnalysisService>();
