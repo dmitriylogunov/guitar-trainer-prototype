@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using GuitarTrainer.Application.Services;
 using GuitarTrainer.Domain.Interfaces;
 using GuitarTrainer.Domain.Services;
+using GuitarTrainer.Infrastructure.Audio;
 using GuitarTrainer.Infrastructure.BasicPitch;
 using GuitarTrainer.Infrastructure.Exercises;
 using GuitarTrainer.Infrastructure.FileIO;
@@ -85,6 +86,7 @@ namespace GuitarTrainer.UI
 
             // Infrastructure services
             services.AddSingleton<IAudioAnalyzer, BasicPitchAudioAnalyzer>();
+            services.AddSingleton<IAudioRecorder, NAudioRecorder>();
             
             // Configure composite score parser
             services.AddSingleton<IScoreParser>(provider =>
