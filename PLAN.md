@@ -120,7 +120,7 @@ reference-only third-party code — NEVER import from or reference them.
 ## Step index
 | Done | # | Step | Tier | Depends on | Risk |
 |------|----|------------------------------------------|------|------------|-----------------------|
-| [ ]  | 01 | Test foundation & build hygiene          | T1   | —          | CLAUDE.md change       |
+| [x]  | 01 | Test foundation & build hygiene          | T1   | —          | CLAUDE.md change       |
 | [ ]  | 02 | Exercise model & built-in library        | T1   | 01         | —                      |
 | [ ]  | 03 | Microphone recording service             | T2   | 01         | external device (mic)  |
 | [ ]  | 04 | Metronome & count-in click track         | T2   | 03         | audio output device    |
