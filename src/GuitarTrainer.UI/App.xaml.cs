@@ -4,7 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using GuitarTrainer.Application.Services;
 using GuitarTrainer.Domain.Interfaces;
 using GuitarTrainer.Domain.Services;
+using GuitarTrainer.Infrastructure.Audio;
 using GuitarTrainer.Infrastructure.BasicPitch;
+using GuitarTrainer.Infrastructure.Exercises;
 using GuitarTrainer.Infrastructure.FileIO;
 
 namespace GuitarTrainer.UI
@@ -84,6 +86,8 @@ namespace GuitarTrainer.UI
 
             // Infrastructure services
             services.AddSingleton<IAudioAnalyzer, BasicPitchAudioAnalyzer>();
+            services.AddSingleton<IAudioRecorder, NAudioRecorder>();
+            services.AddSingleton<IMetronome, NAudioMetronome>();
             
             // Configure composite score parser
             services.AddSingleton<IScoreParser>(provider =>
@@ -98,8 +102,11 @@ namespace GuitarTrainer.UI
                 return compositeParser;
             });
 
+            services.AddSingleton<IExerciseProvider, BuiltInExerciseProvider>();
+
             // Application services
             services.AddSingleton<PerformanceAnalysisService>();
+            services.AddSingleton<PracticeSessionService>();
 
             // UI
             services.AddTransient<MainWindow>();
