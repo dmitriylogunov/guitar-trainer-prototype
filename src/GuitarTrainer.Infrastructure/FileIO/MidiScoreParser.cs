@@ -21,22 +21,27 @@ namespace GuitarTrainer.Infrastructure.FileIO
         public async Task<MusicScore> ParseAsync(string filePath)
         {
             using var stream = File.OpenRead(filePath);
-            return await ParseAsync(stream, Path.GetExtension(filePath));
+            return await ParseAsync(stream, Path.GetExtension(filePath), Path.GetFileNameWithoutExtension(filePath));
         }
 
         public async Task<MusicScore> ParseAsync(Stream stream, string fileExtension)
         {
-            return await Task.Run(() => ParseMidi(stream));
+            return await ParseAsync(stream, fileExtension, "Untitled");
         }
 
-        private MusicScore ParseMidi(Stream stream)
+        private async Task<MusicScore> ParseAsync(Stream stream, string fileExtension, string title)
+        {
+            return await Task.Run(() => ParseMidi(stream, title));
+        }
+
+        private MusicScore ParseMidi(Stream stream, string title)
         {
             var midiFile = MidiFile.Read(stream);
             var tempoMap = midiFile.GetTempoMap();
-            
+
             var score = new MusicScore
             {
-                Title = Path.GetFileNameWithoutExtension(midiFile.OriginalFormat.ToString()),
+                Title = title,
                 Notes = new List<DomainNote>()
             };
 
