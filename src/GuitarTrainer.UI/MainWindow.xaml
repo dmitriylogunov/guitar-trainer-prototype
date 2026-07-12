@@ -172,6 +172,7 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
+                        <RowDefinition Height="140"/>
                     </Grid.RowDefinitions>
 
                     <!-- Expected Notes Display -->
@@ -188,6 +189,13 @@
                     <GroupBox Grid.Row="2" Header="Detected Notes (Your Performance)">
                         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                             <Canvas x:Name="DetectedNotesCanvas" Height="200" Background="White"/>
+                        </ScrollViewer>
+                    </GroupBox>
+
+                    <!-- Fretboard Display -->
+                    <GroupBox Grid.Row="3" Header="Fretboard">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <Canvas x:Name="FretboardCanvas" Height="130" Background="White"/>
                         </ScrollViewer>
                     </GroupBox>
                 </Grid>

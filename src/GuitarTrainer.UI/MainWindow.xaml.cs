@@ -32,6 +32,7 @@ namespace GuitarTrainer.UI
         private AnalysisResult? _currentResult;
         private NoteVisualizationControl? _expectedNotesControl;
         private NoteVisualizationControl? _detectedNotesControl;
+        private FretboardControl? _fretboardControl;
         private CancellationTokenSource? _practiceCts;
         private System.Windows.Shapes.Line? _playheadLine;
         private DispatcherTimer? _playheadTimer;
@@ -82,6 +83,9 @@ namespace GuitarTrainer.UI
 
             _detectedNotesControl = new NoteVisualizationControl();
             DetectedNotesCanvas.Children.Add(_detectedNotesControl.Canvas);
+
+            _fretboardControl = new FretboardControl();
+            FretboardCanvas.Children.Add(_fretboardControl.Canvas);
         }
 
         private void InitializePractice()
@@ -128,6 +132,7 @@ namespace GuitarTrainer.UI
                 Confidence = 1.0f
             }).ToList());
             _detectedNotesControl?.DisplayNotes(new List<DetectedNote>());
+            _fretboardControl?.ShowNotes(exercise.Score.Notes);
             ResultsGroup.Visibility = Visibility.Collapsed;
 
             UpdatePracticeControls(_practiceService.State);
@@ -260,9 +265,12 @@ namespace GuitarTrainer.UI
             if (_playheadLine == null || _expectedNotesControl == null)
                 return;
 
-            var x = _expectedNotesControl.TimeToX((float)_playheadStopwatch.Elapsed.TotalSeconds);
+            var t = (float)_playheadStopwatch.Elapsed.TotalSeconds;
+            var x = _expectedNotesControl.TimeToX(t);
             _playheadLine.X1 = x;
             _playheadLine.X2 = x;
+
+            _fretboardControl?.HighlightAtTime(t);
         }
 
         private void BrowseScoreButton_Click(object sender, RoutedEventArgs e)
@@ -398,6 +406,7 @@ namespace GuitarTrainer.UI
             }).ToList());
 
             _detectedNotesControl?.DisplayNotesWithMatches(result);
+            _fretboardControl?.ShowResults(result);
         }
 
         private Brush GetScoreColor(float score)

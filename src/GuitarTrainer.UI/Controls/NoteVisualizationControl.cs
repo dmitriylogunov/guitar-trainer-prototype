@@ -244,16 +244,7 @@ namespace GuitarTrainer.UI.Controls
 
         private void DrawNoteWithQuality(DetectedNote note, MatchQuality quality, int minNote, int noteRange)
         {
-            var brush = quality switch
-            {
-                MatchQuality.Perfect => Brushes.Green,
-                MatchQuality.Good => Brushes.YellowGreen,
-                MatchQuality.Fair => Brushes.Orange,
-                MatchQuality.Poor => Brushes.OrangeRed,
-                _ => Brushes.Gray
-            };
-
-            DrawNote(note, minNote, noteRange, brush);
+            DrawNote(note, minNote, noteRange, QualityPalette.ForQuality(quality));
         }
 
         private void DrawNoteLabels(int minNote, int maxNote)
