@@ -35,6 +35,9 @@ namespace GuitarTrainer.UI.Controls
             }
         }
 
+        /// <summary>Maps a time in seconds to a canvas x coordinate (shared by notes, grid, and playhead).</summary>
+        public double TimeToX(float time) => _margin + time * _pixelsPerSecond;
+
         public void DisplayNotes(List<DetectedNote> notes)
         {
             Canvas.Children.Clear();
@@ -113,7 +116,7 @@ namespace GuitarTrainer.UI.Controls
             // Draw vertical lines every second
             for (double time = 0; time <= maxTime; time += 1.0)
             {
-                var x = _margin + time * _pixelsPerSecond;
+                var x = TimeToX((float)time);
                 
                 var line = new Line
                 {
@@ -171,7 +174,7 @@ namespace GuitarTrainer.UI.Controls
 
         private void DrawNote(DetectedNote note, int minNote, int noteRange, Brush? overrideBrush = null)
         {
-            var x = _margin + note.StartTime * _pixelsPerSecond;
+            var x = TimeToX(note.StartTime);
             var width = Math.Max(3, (note.EndTime - note.StartTime) * _pixelsPerSecond);
             var notePosition = (double)(note.MidiNote - minNote) / noteRange;
             var y = _margin + (1 - notePosition) * _noteHeight;

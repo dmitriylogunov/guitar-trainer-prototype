@@ -50,6 +50,29 @@
             <Border Grid.Column="0" BorderBrush="#E0E0E0" BorderThickness="1" Margin="0,0,10,0">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="10">
+                        <!-- Practice (live take) -->
+                        <GroupBox Header="Practice" Margin="0,0,0,10">
+                            <StackPanel>
+                                <Label Content="Exercise:" FontWeight="Bold"/>
+                                <ComboBox x:Name="ExerciseComboBox" DisplayMemberPath="Name"
+                                          SelectionChanged="ExerciseComboBox_SelectionChanged" Margin="0,0,0,10"/>
+
+                                <Label Content="Input Device:" FontWeight="Bold"/>
+                                <ComboBox x:Name="InputDeviceComboBox" DisplayMemberPath="Name"
+                                          SelectionChanged="InputDeviceComboBox_SelectionChanged" Margin="0,0,0,10"/>
+
+                                <CheckBox x:Name="ClickDuringTakeCheckBox" Content="Click during take"
+                                          IsChecked="True" Margin="0,0,0,10"/>
+
+                                <Button x:Name="RecordButton" Content="Record"
+                                        Height="36" FontSize="14" FontWeight="Bold"
+                                        Background="#E74C3C" Foreground="White"
+                                        Click="RecordButton_Click" IsEnabled="False" Margin="0,0,0,5"/>
+
+                                <ProgressBar x:Name="LevelMeter" Height="8" Minimum="0" Maximum="1"/>
+                            </StackPanel>
+                        </GroupBox>
+
                         <!-- File Selection -->
                         <GroupBox Header="Input Files" Margin="0,0,0,10">
                             <StackPanel>
