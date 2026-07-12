@@ -83,6 +83,7 @@ namespace GuitarTrainer.UI
         {
             // Domain services
             services.AddSingleton<IScoringEngine, ScoringEngine>();
+            services.AddSingleton<FretboardMapper>();
 
             // Infrastructure services
             services.AddSingleton<IAudioAnalyzer, BasicPitchAudioAnalyzer>();

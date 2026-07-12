@@ -13,6 +13,7 @@ using Microsoft.Win32;
 using GuitarTrainer.Application.Services;
 using GuitarTrainer.Domain.Models;
 using GuitarTrainer.Domain.Interfaces;
+using GuitarTrainer.Domain.Services;
 using GuitarTrainer.UI.Controls;
 using GuitarTrainer.Infrastructure.FileIO;
 
@@ -26,6 +27,7 @@ namespace GuitarTrainer.UI
         private readonly PracticeSessionService _practiceService;
         private readonly IExerciseProvider _exerciseProvider;
         private readonly IAudioRecorder _audioRecorder;
+        private readonly FretboardMapper _fretboardMapper;
         private MusicScore? _currentScore;
         private AnalysisResult? _currentResult;
         private NoteVisualizationControl? _expectedNotesControl;
@@ -36,7 +38,8 @@ namespace GuitarTrainer.UI
         private readonly Stopwatch _playheadStopwatch = new();
 
         public MainWindow(PerformanceAnalysisService analysisService, IAudioAnalyzer audioAnalyzer, IScoreParser scoreParser,
-            PracticeSessionService practiceService, IExerciseProvider exerciseProvider, IAudioRecorder audioRecorder)
+            PracticeSessionService practiceService, IExerciseProvider exerciseProvider, IAudioRecorder audioRecorder,
+            FretboardMapper fretboardMapper)
         {
             try
             {
@@ -47,6 +50,7 @@ namespace GuitarTrainer.UI
                 _practiceService = practiceService;
                 _exerciseProvider = exerciseProvider;
                 _audioRecorder = audioRecorder;
+                _fretboardMapper = fretboardMapper;
                 InitializeVisualizations();
                 InitializePractice();
                 
@@ -112,6 +116,8 @@ namespace GuitarTrainer.UI
         {
             if (ExerciseComboBox.SelectedItem is not Exercise exercise)
                 return;
+
+            _fretboardMapper.AssignPositions(exercise.Score.Notes);
 
             // Same call path the file-based flow uses to render expected notes.
             _expectedNotesControl?.DisplayNotes(exercise.Score.Notes.Select(n => new DetectedNote
@@ -360,6 +366,7 @@ namespace GuitarTrainer.UI
             if (_currentScore == null)
             {
                 _currentScore = await _scoreParser.ParseAsync(ScoreFileTextBox.Text);
+                _fretboardMapper.AssignPositions(_currentScore.Notes);
             }
 
             ShowResults(result, _currentScore);
