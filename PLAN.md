@@ -124,7 +124,7 @@ reference-only third-party code — NEVER import from or reference them.
 | [x]  | 02 | Exercise model & built-in library        | T1   | 01         | —                      |
 | [x]  | 03 | Microphone recording service             | T2   | 01         | external device (mic)  |
 | [x]  | 04 | Metronome & count-in click track         | T2   | 03         | audio output device    |
-| [ ]  | 05 | Practice loop vertical slice             | T3   | 02,03,04   | slow integration test  |
+| [x]  | 05 | Practice loop vertical slice             | T3   | 02,03,04   | slow integration test  |
 | [ ]  | 06 | Fretboard mapper (string/fret assignment)| T2   | 05         | —                      |
 | [ ]  | 07 | Fretboard view control                   | T2   | 06         | —                      |
 | [ ]  | 08 | MusicXML parser                          | T2   | 05         | —                      |

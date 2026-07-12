@@ -106,6 +106,7 @@ namespace GuitarTrainer.UI
 
             // Application services
             services.AddSingleton<PerformanceAnalysisService>();
+            services.AddSingleton<PracticeSessionService>();
 
             // UI
             services.AddTransient<MainWindow>();
