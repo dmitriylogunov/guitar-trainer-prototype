@@ -97,7 +97,7 @@ namespace GuitarTrainer.UI
                 
                 // Register individual parsers
                 compositeParser.RegisterParser(new MidiScoreParser());
-                // Future: compositeParser.RegisterParser(new MusicXmlScoreParser());
+                compositeParser.RegisterParser(new MusicXmlScoreParser());
                 // Future: compositeParser.RegisterParser(new GuitarProScoreParser());
                 
                 return compositeParser;
