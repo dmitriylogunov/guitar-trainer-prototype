@@ -1,15 +1,19 @@
 # Instructions for Claude
 
 ## Environment Notes
-- This project is being developed in WSL (Windows Subsystem for Linux)
-- **IMPORTANT**: `dotnet build` and `dotnet run` commands do not work from WSL for WPF projects
-- The user will run all .NET commands manually from PowerShell
-- Claude should provide the commands but not execute them
+- Development is on Windows, using PowerShell.
+- Agents run `dotnet build` and `dotnet test GuitarTrainer.sln` themselves
+  from PowerShell as part of their normal workflow.
 
 ## Development Workflow
-1. Make code changes in WSL
-2. User will build and run from PowerShell
-3. User will report any build errors back to Claude
+1. Make code changes.
+2. Build and run tests directly (`dotnet build`, `dotnet test GuitarTrainer.sln`).
+3. Iterate on any build or test errors before finishing.
+
+## Plan
+- Implementation steps are defined in PLAN.md. Read ONLY its Workflow rules
+  section and your own `### Step NN` block — do not read the whole plan.
+  Follow the Workflow rules exactly.
 
 ## Project Notes
 - This is a Guitar Trainer application using WPF (.NET 8.0)
