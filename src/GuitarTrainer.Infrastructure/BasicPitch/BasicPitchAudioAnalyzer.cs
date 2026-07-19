@@ -64,6 +64,7 @@ namespace GuitarTrainer.Infrastructure.BasicPitch
                 {
                     throw new NotImplementedException($"Audio must be at {MODEL_SAMPLE_RATE} Hz. Current: {sampleRate} Hz");
                 }
+                CheckAudioNormalization(audioData);
                 return AnalyzeAudioData(audioData, sampleRate);
             });
         }
