@@ -25,6 +25,10 @@
                 <Separator/>
                 <MenuItem Header="_Exit" Click="Exit_Click"/>
             </MenuItem>
+            <MenuItem Header="_View">
+                <MenuItem x:Name="ShowDebugLogMenuItem" Header="Show _Debug Log" IsCheckable="True"
+                          Click="ShowDebugLogMenuItem_Click"/>
+            </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_Check Basic Pitch Model" Click="SetupModel_Click"/>
                 <MenuItem Header="_About" Click="About_Click"/>
@@ -50,6 +54,29 @@
             <Border Grid.Column="0" BorderBrush="#E0E0E0" BorderThickness="1" Margin="0,0,10,0">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="10">
+                        <!-- Practice (live take) -->
+                        <GroupBox Header="Practice" Margin="0,0,0,10">
+                            <StackPanel>
+                                <Label Content="Exercise:" FontWeight="Bold"/>
+                                <ComboBox x:Name="ExerciseComboBox" DisplayMemberPath="Name"
+                                          SelectionChanged="ExerciseComboBox_SelectionChanged" Margin="0,0,0,10"/>
+
+                                <Label Content="Input Device:" FontWeight="Bold"/>
+                                <ComboBox x:Name="InputDeviceComboBox" DisplayMemberPath="Name"
+                                          SelectionChanged="InputDeviceComboBox_SelectionChanged" Margin="0,0,0,10"/>
+
+                                <CheckBox x:Name="ClickDuringTakeCheckBox" Content="Click during take"
+                                          IsChecked="True" Margin="0,0,0,10"/>
+
+                                <Button x:Name="RecordButton" Content="Record"
+                                        Height="36" FontSize="14" FontWeight="Bold"
+                                        Background="#E74C3C" Foreground="White"
+                                        Click="RecordButton_Click" IsEnabled="False" Margin="0,0,0,5"/>
+
+                                <ProgressBar x:Name="LevelMeter" Height="8" Minimum="0" Maximum="1"/>
+                            </StackPanel>
+                        </GroupBox>
+
                         <!-- File Selection -->
                         <GroupBox Header="Input Files" Margin="0,0,0,10">
                             <StackPanel>
@@ -133,9 +160,55 @@
                                                HorizontalAlignment="Right" Margin="0,2"/>
 
                                     <TextBlock Grid.Row="3" Grid.Column="0" Text="Extra Notes:" Margin="0,2"/>
-                                    <TextBlock Grid.Row="3" Grid.Column="1" x:Name="ExtraNotesText" 
+                                    <TextBlock Grid.Row="3" Grid.Column="1" x:Name="ExtraNotesText"
                                                HorizontalAlignment="Right" Margin="0,2"/>
                                 </Grid>
+
+                                <!-- Practice tip -->
+                                <TextBlock x:Name="PracticeTipText" FontWeight="Bold" TextWrapping="Wrap"
+                                           Margin="0,0,0,6"/>
+
+                                <!-- Timing statistics -->
+                                <TextBlock x:Name="TimingStatsText" TextWrapping="Wrap" Foreground="#555555"
+                                           Margin="0,0,0,8"/>
+
+                                <!-- Per-note breakdown -->
+                                <ListView x:Name="NoteResultsList" Height="200" Margin="0,0,0,8"
+                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListView.View>
+                                        <GridView>
+                                            <GridViewColumn Header="Note" Width="45"
+                                                            DisplayMemberBinding="{Binding NoteName}"/>
+                                            <GridViewColumn Header="Expected" Width="60"
+                                                            DisplayMemberBinding="{Binding ExpectedTime}"/>
+                                            <GridViewColumn Header="Result" Width="60"
+                                                            DisplayMemberBinding="{Binding Result}"/>
+                                            <GridViewColumn Header="Offset" Width="60"
+                                                            DisplayMemberBinding="{Binding OffsetMs}"/>
+                                        </GridView>
+                                    </ListView.View>
+                                    <ListView.ItemContainerStyle>
+                                        <Style TargetType="ListViewItem">
+                                            <Setter Property="Foreground" Value="{Binding RowBrush}"/>
+                                        </Style>
+                                    </ListView.ItemContainerStyle>
+                                </ListView>
+
+                                <!-- Extra (unmatched) notes -->
+                                <Expander x:Name="ExtraNotesExpander" Header="Extra notes (0)" IsExpanded="False">
+                                    <ListView x:Name="ExtraNotesList" Height="120"
+                                              ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                        <ListView.View>
+                                            <GridView>
+                                                <GridViewColumn Header="Note" Width="60"
+                                                                DisplayMemberBinding="{Binding NoteName}"/>
+                                                <GridViewColumn Header="Time" Width="70"
+                                                                DisplayMemberBinding="{Binding Time}"/>
+                                            </GridView>
+                                        </ListView.View>
+                                    </ListView>
+                                </Expander>
                             </StackPanel>
                         </GroupBox>
                     </StackPanel>
@@ -149,6 +222,7 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
+                        <RowDefinition Height="140"/>
                     </Grid.RowDefinitions>
 
                     <!-- Expected Notes Display -->
@@ -167,6 +241,13 @@
                             <Canvas x:Name="DetectedNotesCanvas" Height="200" Background="White"/>
                         </ScrollViewer>
                     </GroupBox>
+
+                    <!-- Fretboard Display -->
+                    <GroupBox Grid.Row="3" Header="Fretboard">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <Canvas x:Name="FretboardCanvas" Height="130" Background="White"/>
+                        </ScrollViewer>
+                    </GroupBox>
                 </Grid>
             </Border>
         </Grid>
@@ -182,8 +263,8 @@
         </StatusBar>
 
         <!-- Error Log Area (Initially Visible) -->
-        <Expander Grid.Row="4" x:Name="ErrorLogExpander" Header="Error/Debug Log" 
-                  Visibility="Visible" ExpandDirection="Up" IsExpanded="True"
+        <Expander Grid.Row="4" x:Name="ErrorLogExpander" Header="Error/Debug Log"
+                  Visibility="Collapsed" ExpandDirection="Up" IsExpanded="True"
                   Background="#F5F5F5" BorderBrush="#CCCCCC" BorderThickness="1">
             <Grid Height="300">
                 <Grid.RowDefinitions>
