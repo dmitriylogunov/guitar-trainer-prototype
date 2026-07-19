@@ -6,6 +6,7 @@ using GuitarTrainer.Domain.Interfaces;
 using GuitarTrainer.Domain.Services;
 using GuitarTrainer.Infrastructure.Audio;
 using GuitarTrainer.Infrastructure.BasicPitch;
+using GuitarTrainer.Infrastructure.Configuration;
 using GuitarTrainer.Infrastructure.Exercises;
 using GuitarTrainer.Infrastructure.FileIO;
 
@@ -104,6 +105,8 @@ namespace GuitarTrainer.UI
             });
 
             services.AddSingleton<IExerciseProvider, BuiltInExerciseProvider>();
+            // Factory form so the optional directory-override parameter stays unambiguous.
+            services.AddSingleton<ISettingsService>(_ => new JsonSettingsService());
 
             // Application services
             services.AddSingleton<PerformanceAnalysisService>();

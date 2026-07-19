@@ -129,7 +129,7 @@ reference-only third-party code — NEVER import from or reference them.
 | [x]  | 07 | Fretboard view control                   | T2   | 06         | —                      |
 | [x]  | 08 | MusicXML parser                          | T2   | 05         | —                      |
 | [x]  | 09 | Per-note results & feedback panel        | T1   | 07         | —                      |
-| [ ]  | 10 | Settings persistence & UX cleanup        | T1   | 09         | config/env (settings)  |
+| [x]  | 10 | Settings persistence & UX cleanup        | T1   | 09         | config/env (settings)  |
 | [ ]  | 11 | Realtime YIN pitch detection & live display | T2 | 03 (parallel-safe with 09–10) | external device (mic) |
 | [ ]  | 12 | Training mode (step-through by beat)     | T3   | 11         | external device (mic), realtime concurrency |
 

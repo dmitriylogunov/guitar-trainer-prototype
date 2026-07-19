@@ -28,6 +28,7 @@ namespace GuitarTrainer.UI
         private readonly IExerciseProvider _exerciseProvider;
         private readonly IAudioRecorder _audioRecorder;
         private readonly FretboardMapper _fretboardMapper;
+        private readonly ISettingsService _settingsService;
         private MusicScore? _currentScore;
         private AnalysisResult? _currentResult;
         private NoteVisualizationControl? _expectedNotesControl;
@@ -40,7 +41,7 @@ namespace GuitarTrainer.UI
 
         public MainWindow(PerformanceAnalysisService analysisService, IAudioAnalyzer audioAnalyzer, IScoreParser scoreParser,
             PracticeSessionService practiceService, IExerciseProvider exerciseProvider, IAudioRecorder audioRecorder,
-            FretboardMapper fretboardMapper)
+            FretboardMapper fretboardMapper, ISettingsService settingsService)
         {
             try
             {
@@ -52,9 +53,11 @@ namespace GuitarTrainer.UI
                 _exerciseProvider = exerciseProvider;
                 _audioRecorder = audioRecorder;
                 _fretboardMapper = fretboardMapper;
+                _settingsService = settingsService;
                 InitializeVisualizations();
                 InitializePractice();
-                
+                ApplySettings();
+
                 // Hook up debug logging for BasicPitchAudioAnalyzer
                 if (_audioAnalyzer is GuitarTrainer.Infrastructure.BasicPitch.BasicPitchAudioAnalyzer basicPitchAnalyzer)
                 {
@@ -66,6 +69,7 @@ namespace GuitarTrainer.UI
                 this.Loaded += (s, e) => System.Diagnostics.Debug.WriteLine("MainWindow Loaded");
                 this.Closing += (s, e) => System.Diagnostics.Debug.WriteLine($"MainWindow Closing: Cancel={e.Cancel}");
                 this.Closing += (s, e) => _practiceCts?.Cancel(); // don't leave the mic open on close
+                this.Closing += (s, e) => CaptureAndSaveSettings();
                 this.Closed += (s, e) => System.Diagnostics.Debug.WriteLine("MainWindow Closed");
             }
             catch (Exception ex)
@@ -114,6 +118,75 @@ namespace GuitarTrainer.UI
 
             _playheadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
             _playheadTimer.Tick += (_, _) => UpdatePlayhead();
+        }
+
+        /// <summary>Restores the persisted user choices onto the controls at startup.</summary>
+        private void ApplySettings()
+        {
+            var s = _settingsService.Current;
+
+            // Devices are stored by name — the saved one may be gone, in which case
+            // whatever InitializePractice already selected stays.
+            if (!string.IsNullOrEmpty(s.InputDeviceName))
+            {
+                var device = InputDeviceComboBox.Items.OfType<AudioInputDevice>()
+                    .FirstOrDefault(d => d.Name == s.InputDeviceName);
+                if (device != null)
+                    InputDeviceComboBox.SelectedItem = device;
+            }
+
+            if (!string.IsNullOrEmpty(s.LastExerciseId))
+            {
+                var exercise = ExerciseComboBox.Items.OfType<Exercise>()
+                    .FirstOrDefault(x => x.Id == s.LastExerciseId);
+                if (exercise != null)
+                    ExerciseComboBox.SelectedItem = exercise;
+            }
+
+            NoteThresholdSlider.Value = s.NoteThreshold;
+            ClickDuringTakeCheckBox.IsChecked = s.ClickDuringTake;
+
+            var difficultyIndex = DifficultyComboBox.Items.OfType<ComboBoxItem>()
+                .ToList()
+                .FindIndex(i => (i.Content as string) == s.Difficulty);
+            if (difficultyIndex >= 0)
+                DifficultyComboBox.SelectedIndex = difficultyIndex;
+
+            SetDebugLogVisible(s.ShowDebugLog);
+        }
+
+        /// <summary>Reads the current control state back into settings and persists it.</summary>
+        private void CaptureAndSaveSettings()
+        {
+            var s = _settingsService.Current;
+
+            s.InputDeviceName = (InputDeviceComboBox.SelectedItem as AudioInputDevice)?.Name;
+            s.LastExerciseId = (ExerciseComboBox.SelectedItem as Exercise)?.Id;
+            s.NoteThreshold = NoteThresholdSlider.Value;
+            s.ClickDuringTake = ClickDuringTakeCheckBox.IsChecked == true;
+            s.Difficulty = (DifficultyComboBox.SelectedItem as ComboBoxItem)?.Content as string ?? s.Difficulty;
+            s.ShowDebugLog = ShowDebugLogMenuItem.IsChecked;
+
+            try
+            {
+                _settingsService.Save();
+            }
+            catch (Exception ex)
+            {
+                // A failure to persist preferences must never block shutdown.
+                System.Diagnostics.Debug.WriteLine($"Failed to save settings: {ex.Message}");
+            }
+        }
+
+        private void SetDebugLogVisible(bool visible)
+        {
+            ShowDebugLogMenuItem.IsChecked = visible;
+            ErrorLogExpander.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void ShowDebugLogMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            SetDebugLogVisible(ShowDebugLogMenuItem.IsChecked);
         }
 
         private void ExerciseComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -468,9 +541,10 @@ namespace GuitarTrainer.UI
         {
             Dispatcher.Invoke(() =>
             {
-                ErrorLogExpander.Visibility = Visibility.Visible;
+                // Errors reveal the log even when it is toggled off — silent failures are worse.
+                SetDebugLogVisible(true);
                 ErrorLogExpander.IsExpanded = true;
-                
+
                 var timestamp = DateTime.Now.ToString("HH:mm:ss");
                 var logEntry = $"[{timestamp}] ERROR: {message}\n\n";
                 
@@ -483,8 +557,7 @@ namespace GuitarTrainer.UI
         {
             Dispatcher.Invoke(() =>
             {
-                ErrorLogExpander.Visibility = Visibility.Visible;
-                
+                // Debug output accumulates silently; the View menu decides whether it shows.
                 var timestamp = DateTime.Now.ToString("HH:mm:ss.fff");
                 var logEntry = $"[{timestamp}] DEBUG: {message}\n";
                 
@@ -505,7 +578,7 @@ namespace GuitarTrainer.UI
         private void ClearErrorLogButton_Click(object sender, RoutedEventArgs e)
         {
             ErrorLogTextBox.Clear();
-            ErrorLogExpander.Visibility = Visibility.Collapsed;
+            SetDebugLogVisible(false);
             StatusText.Text = "Error log cleared";
         }
 
