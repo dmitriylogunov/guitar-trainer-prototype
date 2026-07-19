@@ -25,6 +25,10 @@
                 <Separator/>
                 <MenuItem Header="_Exit" Click="Exit_Click"/>
             </MenuItem>
+            <MenuItem Header="_View">
+                <MenuItem x:Name="ShowDebugLogMenuItem" Header="Show _Debug Log" IsCheckable="True"
+                          Click="ShowDebugLogMenuItem_Click"/>
+            </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_Check Basic Pitch Model" Click="SetupModel_Click"/>
                 <MenuItem Header="_About" Click="About_Click"/>
@@ -259,8 +263,8 @@
         </StatusBar>
 
         <!-- Error Log Area (Initially Visible) -->
-        <Expander Grid.Row="4" x:Name="ErrorLogExpander" Header="Error/Debug Log" 
-                  Visibility="Visible" ExpandDirection="Up" IsExpanded="True"
+        <Expander Grid.Row="4" x:Name="ErrorLogExpander" Header="Error/Debug Log"
+                  Visibility="Collapsed" ExpandDirection="Up" IsExpanded="True"
                   Background="#F5F5F5" BorderBrush="#CCCCCC" BorderThickness="1">
             <Grid Height="300">
                 <Grid.RowDefinitions>
