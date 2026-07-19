@@ -130,6 +130,8 @@ reference-only third-party code — NEVER import from or reference them.
 | [x]  | 08 | MusicXML parser                          | T2   | 05         | —                      |
 | [ ]  | 09 | Per-note results & feedback panel        | T1   | 07         | —                      |
 | [ ]  | 10 | Settings persistence & UX cleanup        | T1   | 09         | config/env (settings)  |
+| [ ]  | 11 | Realtime YIN pitch detection & live display | T2 | 03 (parallel-safe with 09–10) | external device (mic) |
+| [ ]  | 12 | Training mode (step-through by beat)     | T3   | 11         | external device (mic), realtime concurrency |
 
 ## Steps
 
@@ -922,14 +924,301 @@ dotnet test tests/GuitarTrainer.Infrastructure.Tests --filter "FullyQualifiedNam
 4. Read README top-to-bottom — no described feature is missing from the app.
 
 ---
+### Step 11 — Realtime YIN pitch detection & live pitch display
+**Tier:** T2  **Depends on:** step 03 only — parallel-safe with steps 09–10
+**Risk flags:** external device (mic)
+
+**Goal:** While recording, the app shows in realtime which single note is
+sounding (note name + cents offset), via a classical YIN detector running on a
+live tap of the mic stream. The offline Basic Pitch path is untouched. This is
+also the plumbing (live sample tap, streaming monitor, detector seam) that
+step 12's training mode builds on.
+
+**Scope:** IN: `SamplesAvailable` live tap on the recorder, YIN detector behind
+a new `IRealtimePitchDetector` seam, `RealtimePitchMonitor` streaming service,
+compact live-pitch UI row, unit tests. OUT: polyphonic/chord live detection
+(step 12), any change to `IAudioAnalyzer`/Basic Pitch, target-note comparison
+against the score.
+
+**PRE-EXISTING WORK — read first:** The branch `step-11-realtime-pitch` already
+exists and contains most of this step, committed and (for the YIN detector)
+test-green. Check it out and COMPLETE it — do not recreate the branch or
+rewrite what is there. Already committed:
+- `src/GuitarTrainer.Domain/Models/PitchFrame.cs` — record: `FrequencyHz`,
+  `MidiNote`, `CentsOffset` (−50..+50), `Clarity` (0..1), `TimestampSeconds`,
+  computed `NoteName`.
+- `src/GuitarTrainer.Domain/Interfaces/IRealtimePitchDetector.cs` —
+  `PitchFrame? DetectPitch(ReadOnlySpan<float> window, int sampleRate)` +
+  `RealtimePitchParameters` (MinFrequency 70, MaxFrequency 1200, YinThreshold
+  0.12, MinClarity 0.7, MinRmsLevel 0.005). Returns null on silence/noise/no
+  confident pitch.
+- `src/GuitarTrainer.Domain/Interfaces/IAudioRecorder.cs` — added
+  `AudioSamplesEventArgs { float[] Samples; int SampleRate; }` and
+  `event EventHandler<AudioSamplesEventArgs>? SamplesAvailable;` (raised from
+  the audio callback thread with mono floats at capture rate, 44100).
+- `src/GuitarTrainer.Infrastructure/Audio/NAudioRecorder.cs` — raises
+  `SamplesAvailable` in `OnDataAvailable` after downmix, wrapped in try/catch
+  so a throwing subscriber cannot kill the take.
+- `src/GuitarTrainer.Infrastructure/Dsp/YinPitchDetector.cs` — classic YIN
+  (difference function over fixed integration window, CMNDF, absolute
+  threshold with walk-to-local-min, parabolic interpolation, RMS silence gate,
+  clarity gate). Reuses per-instance scratch arrays; not thread-safe by design
+  (single worker calls it).
+- `src/GuitarTrainer.Application/Services/RealtimePitchMonitor.cs` — subscribes
+  to `SamplesAvailable` for the instance lifetime (samples only flow while
+  recording, so no start/stop); ring buffer 16384, `WindowSize` 4096, `HopSize`
+  2048; single background worker woken by `SemaphoreSlim`, drains extra
+  releases to coalesce backlog; raises `event EventHandler<PitchFrame?>
+  PitchDetected` on the worker thread — null payload means "pitch lost",
+  raised at most once after a detection.
+- Tests: `tests/GuitarTrainer.Infrastructure.Tests/YinPitchDetectorTests.cs`
+  (16 tests, verified green) and
+  `tests/GuitarTrainer.Application.Tests/RealtimePitchMonitorTests.cs`
+  (written, NOT yet executed — running them is part of this step).
+
+**Implementation guide (remaining work):**
+- Run the monitor tests and iterate to green (they use a stub
+  `IRealtimePitchDetector` + Moq `IAudioRecorder.Raise`; failures will be
+  mechanical — threading/timing, not design).
+- DI in `src/GuitarTrainer.UI/App.xaml.cs` `ConfigureServices` (after the
+  `IAudioRecorder` line):
+  `services.AddSingleton<IRealtimePitchDetector, YinPitchDetector>();`
+  `services.AddSingleton<RealtimePitchMonitor>();`
+  (add `using GuitarTrainer.Infrastructure.Dsp;`). Inject
+  `RealtimePitchMonitor` into `MainWindow`'s constructor — constructing it
+  wires the subscription.
+- `src/GuitarTrainer.UI/MainWindow.xaml`: compact "Live Pitch" row directly
+  under the `LevelMeter` ProgressBar: bold note-name `TextBlock` (default
+  `--`), cents `ProgressBar` (Minimum −50, Maximum 50, ~120 px), small cents
+  `TextBlock` (e.g. `+12 c`).
+- `src/GuitarTrainer.UI/MainWindow.xaml.cs`: in `InitializePractice`, next to
+  the existing `LevelChanged` wiring, handle `PitchDetected` via
+  `Dispatcher.BeginInvoke` (same pattern): null → reset to `--`/0; otherwise
+  set note name, cents bar, cents text. Clear the display when the practice
+  state leaves recording (in `OnPracticeStateChanged`).
+- Contract exposed for step 12: `RealtimePitchMonitor.PitchDetected`
+  (debounced single-pitch stream) and `IAudioRecorder.SamplesAvailable`
+  (raw live samples) — do not rename these.
+
+**Test cases (already written on the branch — make them pass):**
+- Unit (YinPitchDetectorTests, green): sine theory 82.41→MIDI 40, 110→45,
+  196→55, 329.63→64, 659.26→76 (exact MIDI, <1% freq error, |cents|<10,
+  clarity>0.9); same theory for 12-harmonic sawtooth (octave-error pin);
+  silence → null; seeded white noise → null; sub-RMS quiet sine → null; 84 Hz
+  → MIDI 40 with cents in [28,38]; 22050 Hz/2048-window low-E still resolves;
+  empty window → null.
+- Unit (RealtimePitchMonitorTests, to execute): `FeedingTone_RaisesPitchDetected`
+  — 50 ms chunks of 110 Hz sine past WindowSize+HopSize → frame with MIDI 45;
+  `SilenceAfterTone_RaisesSingleNull` — tone then silence → exactly one
+  trailing null; `NoWindowFilledYet_DoesNotRaise` — one 50 ms chunk → no event.
+
+**Acceptance criteria:**
+- [ ] Full suite green including the two new test files
+- [ ] During a practice take, playing single notes shows the note name and a
+      moving cents indicator with ~0.1 s responsiveness; silence shows `--`
+- [ ] Offline scoring after the take behaves exactly as before
+
+**Verification commands:**
+```powershell
+dotnet build GuitarTrainer.sln --verbosity quiet
+dotnet test GuitarTrainer.sln --filter "Category!=Integration" --verbosity quiet
+dotnet test tests/GuitarTrainer.Infrastructure.Tests --filter "FullyQualifiedName~YinPitchDetector" --verbosity quiet
+dotnet test tests/GuitarTrainer.Application.Tests --filter "FullyQualifiedName~RealtimePitchMonitor" --verbosity quiet
+```
+
+**PR manual verification steps (put these in the PR description):**
+1. Start a practice take; hum or play single notes — the Live Pitch row under
+   the level meter shows the note name and cents bar updating ~20×/s.
+2. Stop playing — display clears to `--` within ~0.2 s.
+3. Complete the take — the normal results/scoring flow is unchanged.
+
+---
+### Step 12 — Training mode (step-through by beat)
+**Tier:** T3  **Depends on:** 11
+**Risk flags:** external device (mic), realtime concurrency
+
+**Goal:** A "Training" mode where the app sits on the first beat of the loaded
+exercise and only advances to the next beat once the user has played that
+beat's note — or all notes of its chord — correctly. No tempo pressure, no
+take recording/scoring: the score is stepped through at the user's pace.
+
+**Scope:** IN: beat grouping, training state machine, polyphonic live chord
+check via Basic Pitch on a rolling buffer, UI (Training start/stop button,
+current-beat highlight on the existing note/fretboard views, wrong-note
+flash, completion message), unit tests with mocked detectors. OUT: scoring or
+persistence of training runs, metronome during training, tempo ramping,
+MIDI-out playback of the expected beat.
+
+**Product decisions (fixed — do not re-litigate):**
+- Chord rule: chord notes accumulate — the beat completes when every expected
+  note has been detected within a rolling accumulation window. Window length
+  is a configurable app constant, default 0.5 s.
+- Wrong notes: brief visual feedback (red flash), progress is NEVER reset;
+  the app just keeps waiting.
+- Single-note beats are confirmed by the fast YIN path (step 11); chord beats
+  by the polyphonic rolling-buffer path. Both may run concurrently.
+
+**Implementation guide:**
+
+*Domain (new files):*
+- `src/GuitarTrainer.Domain/Models/TrainingBeat.cs`:
+  `class TrainingBeat { int Index; List<Note> Notes; bool IsChord => Notes.Count > 1; float StartTime; }`
+  plus static `List<TrainingBeat> GroupIntoBeats(IEnumerable<Note> notes)` —
+  sort by StartTime, cluster notes whose StartTime differs < 0.05 s from the
+  cluster's first note (same tolerance as `Note.IsChordWith`).
+- `src/GuitarTrainer.Domain/TrainingConstants.cs`:
+  `public static class TrainingConstants { public const float ChordAccumulationWindowSeconds = 0.5f; public const int SingleNoteDebounceFrames = 2; public const float ChordInferenceIntervalSeconds = 0.25f; public const float ActiveNoteTailSeconds = 0.6f; }`
+  — THE app-constants home for training tuning; UI/services must read from
+  here, never inline these numbers.
+- `src/GuitarTrainer.Domain/Interfaces/IRealtimeChordDetector.cs`:
+  ```csharp
+  public class ActiveNotesEventArgs : EventArgs { public required IReadOnlyList<int> MidiNotes { get; init; } }
+  public interface IRealtimeChordDetector : IDisposable
+  {
+      void Start();  // begin listening to the live stream + inference loop
+      void Stop();
+      event EventHandler<ActiveNotesEventArgs>? ActiveNotesChanged; // background thread
+  }
+  ```
+
+*Infrastructure (new file):*
+- `src/GuitarTrainer.Infrastructure/BasicPitch/BasicPitchChordDetector.cs`
+  (`: IRealtimeChordDetector`), constructor `(IAudioRecorder recorder,
+  IAudioAnalyzer analyzer)`. Mechanics: subscribe `recorder.SamplesAvailable`
+  only between Start/Stop; keep a rolling mono buffer of the last 2 s at
+  capture rate (ring, same pattern as `RealtimePitchMonitor`); a single
+  background worker loop wakes every `TrainingConstants.ChordInferenceIntervalSeconds`,
+  copies the ring, resamples to 22050 with the existing
+  `GuitarTrainer.Infrastructure.Audio.AudioBufferUtils.Resample`, calls
+  `analyzer.AnalyzeAsync(resampled, 22050)`, and reports as "active" the
+  distinct `MidiNote`s of detected notes whose `EndTime` falls within the last
+  `ActiveNoteTailSeconds` of the buffer. Coalesce (skip a tick if the previous
+  inference is still running — never queue). Raise `ActiveNotesChanged` with
+  the set (raise with empty list when it becomes empty — subscribers diff it).
+  Pitfalls: `BasicPitchAudioAnalyzer` is not thread-safe — training mode never
+  runs concurrently with take analysis, but guard anyway by making Start()
+  while started a no-op; inference takes ~100–300 ms, hence the coalescing;
+  do NOT touch `IAudioAnalyzer.Parameters` here.
+
+*Application (new file):*
+- `src/GuitarTrainer.Application/Services/TrainingSessionService.cs`:
+  ```csharp
+  public class TrainingNoteEventArgs : EventArgs { public int MidiNote; public bool IsCorrect; }
+  public class TrainingSessionService : IDisposable
+  {
+      public TrainingSessionService(IAudioRecorder recorder,
+          RealtimePitchMonitor pitchMonitor, IRealtimeChordDetector chordDetector);
+      public IReadOnlyList<TrainingBeat> Beats { get; }      // empty until Start
+      public int CurrentBeatIndex { get; }                    // -1 when idle
+      public bool IsRunning { get; }
+      public void Start(MusicScore score, int deviceNumber);  // groups beats, starts recorder + chord detector
+      public void Stop();                                     // stops both, discards the take
+      public event EventHandler<int>? BeatChanged;            // raised with new index, including 0 at start
+      public event EventHandler<TrainingNoteEventArgs>? NoteResult; // correct confirmations AND wrong notes
+      public event EventHandler? Completed;                   // after last beat
+  }
+  ```
+  State machine (all state mutated under one lock; events raised outside it):
+  - Single-note beat: consume `pitchMonitor.PitchDetected`; a candidate pitch
+    must repeat for `SingleNoteDebounceFrames` consecutive non-null frames.
+    Debounced expected pitch → `NoteResult(correct)` + advance. Debounced
+    unexpected pitch → `NoteResult(wrong)`, keep waiting (never reset).
+  - Chord beat: consume `chordDetector.ActiveNotesChanged`; keep
+    `Dictionary<int, double> confirmedAt` (midi → monitor timestamp/clock);
+    on each event, add expected notes present in the active set, evict entries
+    older than `ChordAccumulationWindowSeconds`, raise `NoteResult(correct)`
+    for each newly confirmed note and `NoteResult(wrong)` for active notes not
+    in the beat; when all expected notes are simultaneously present in
+    `confirmedAt` → advance (clear the dictionary for the next beat).
+  - Advance past the last beat → `Completed`, then internal Stop.
+  - Stop(): unsubscribe handlers, `chordDetector.Stop()`, and if
+    `recorder.IsRecording` call `recorder.Stop()` and DISCARD the returned
+    take (no analysis, no scoring). Idempotent.
+  - Events arrive on background threads — the service raises its own events on
+    the calling thread; UI marshals with `Dispatcher.BeginInvoke` as usual.
+
+*UI:*
+- DI in `App.xaml.cs`: `services.AddSingleton<IRealtimeChordDetector, BasicPitchChordDetector>();`
+  `services.AddSingleton<TrainingSessionService>();`
+- `MainWindow.xaml`: a "Training" toggle button next to the existing practice
+  controls (enabled when an exercise/score is loaded and no practice take is
+  running; practice buttons disabled while training runs, and vice versa).
+- `MainWindow.xaml.cs`: Start → `_trainingService.Start(_currentScore, selectedDevice)`.
+  `BeatChanged` → highlight the current beat's notes in the expected-notes
+  view and on the fretboard (reuse the step 06/07 mapping: beat notes carry
+  StringNumber/FretNumber after `FretboardMapper.AssignPositions`; render the
+  current beat's positions in an accent color, dim other notes).
+  `NoteResult` wrong → ~300 ms red flash (e.g. on the Live Pitch note text or
+  a small status border — `DispatcherTimer` to restore). `Completed` → status
+  text "Exercise complete!" and button returns to idle state. Window close /
+  mode switch must call `Stop()` (never leave the mic open — mirror the
+  existing `_practiceCts` pattern in `Closing`).
+
+*Contracts consumed from step 11 (must not be renamed):*
+`IAudioRecorder.SamplesAvailable`, `RealtimePitchMonitor.PitchDetected`,
+`PitchFrame.MidiNote`.
+
+**Test cases:**
+- Unit (Domain, `tests/GuitarTrainer.Domain.Tests/TrainingBeatTests.cs`):
+  - `GroupIntoBeats_ChordNotesCluster` — notes at 0.00/0.02/1.00 → 2 beats, first IsChord with 2 notes.
+  - `GroupIntoBeats_SortsByStartTime` — unsorted input → beats ordered by StartTime.
+  - `GroupIntoBeats_EmptyScore_NoBeats` — empty input → empty list.
+- Unit (Application, `tests/GuitarTrainer.Application.Tests/TrainingSessionServiceTests.cs`,
+  Moq `IAudioRecorder` + Moq `IRealtimeChordDetector`, real `RealtimePitchMonitor`
+  fed via `SamplesAvailable` OR a raised-event stub — mirror RealtimePitchMonitorTests):
+  - `Start_StartsRecorderAndChordDetector_RaisesBeatChanged0` — Start → recorder.Start called, chordDetector.Start called, BeatChanged(0).
+  - `SingleNote_DebouncedCorrectPitch_Advances` — two consecutive matching PitchFrames → BeatChanged(1) + NoteResult correct.
+  - `SingleNote_OneFrameOnly_DoesNotAdvance` — one matching frame then null → still beat 0.
+  - `SingleNote_WrongPitchStable_RaisesWrongNoResetNoAdvance` — two frames of wrong pitch → NoteResult wrong, still beat 0; then correct pitch twice → advances.
+  - `Chord_AllNotesWithinWindow_Advances` — active-set events covering all chord notes within 0.5 s → advance.
+  - `Chord_SpreadBeyondWindow_DoesNotAdvance` — first note confirmed, second arrives after > 0.5 s with first no longer active → no advance; both within window afterwards → advance.
+  - `Chord_WrongActiveNote_RaisesWrongKeepsWaiting` — active set with a non-beat note → NoteResult wrong, no advance.
+  - `LastBeat_Completed_StopsRecorderDiscardsTake` — advance through all beats → Completed raised, recorder.Stop called, no analysis invoked.
+  - `Stop_Idempotent_UnsubscribesAndStopsDevices` — Stop twice → single recorder.Stop, chordDetector.Stop called.
+- No new E2E/integration test: live-mic behavior is covered by the PR manual
+  verification steps.
+
+**Acceptance criteria:**
+- [ ] Training button steps through a single-note exercise: each correct note
+      advances the highlight; wrong notes flash red and never reset progress
+- [ ] A chord beat requires all its notes within the 0.5 s window (constant in
+      `TrainingConstants`) before advancing
+- [ ] Completing the last beat shows the completion state and releases the mic
+- [ ] Practice mode (record/score) is unaffected and mutually exclusive with training
+- [ ] Full suite green
+
+**Verification commands:**
+```powershell
+dotnet build GuitarTrainer.sln --verbosity quiet
+dotnet test GuitarTrainer.sln --filter "Category!=Integration" --verbosity quiet
+dotnet test tests/GuitarTrainer.Application.Tests --filter "FullyQualifiedName~TrainingSession" --verbosity quiet
+dotnet test tests/GuitarTrainer.Domain.Tests --filter "FullyQualifiedName~TrainingBeat" --verbosity quiet
+```
+
+**PR manual verification steps (put these in the PR description):**
+1. Load a built-in single-note exercise, press Training — first note
+   highlighted; play wrong note → red flash, no advance; play the right note →
+   highlight moves to the next beat.
+2. Load/import a score containing a chord; on the chord beat, strum the chord
+   — beat advances only after all chord notes sound (within ~0.5 s).
+3. Play through to the end — "Exercise complete!" appears and the Training
+   button returns to idle; start a normal practice take afterwards — recording
+   and scoring still work.
+4. Close the window mid-training — app exits cleanly (mic released, no hang).
+
+---
 
 ## Orchestrator notes
 
 - Kick off each step with: `Implement step NN of PLAN.md. Base branch: main.`
 - Batched runs: `Implement steps NN–MM of PLAN.md sequentially; treat each step's branch as merged before starting the next.`
-- Step 05 is the only T3 step: after its implement phase, run a second session
-  on a T2-class model with `Stabilise step 05 of PLAN.md.` — its PR only
-  exists after that pass.
+- Steps 05 and 12 are T3 steps: after each one's implement phase, run a second
+  session on a T2-class model with `Stabilise step NN of PLAN.md.` — its PR
+  only exists after that pass.
+- Step 11 is special: branch `step-11-realtime-pitch` already exists with most
+  of the work committed (see the step's PRE-EXISTING WORK note). Kick off with
+  `Implement step 11 of PLAN.md.` as usual — the step instructs the agent to
+  check out and complete the existing branch rather than recreate it.
 - Complexity-tier → model routing (July 2026): T1 → Sonnet-class,
   T2 → Opus-class, T3 → Fable-class. Tiers reflect residual judgement, not
   volume — T1 guides are near-mechanical.
