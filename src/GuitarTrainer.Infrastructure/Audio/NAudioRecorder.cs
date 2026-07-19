@@ -29,6 +29,8 @@ namespace GuitarTrainer.Infrastructure.Audio
 
         public event EventHandler<float>? LevelChanged;
 
+        public event EventHandler<AudioSamplesEventArgs>? SamplesAvailable;
+
         public IReadOnlyList<AudioInputDevice> GetInputDevices()
         {
             var devices = new List<AudioInputDevice>();
@@ -111,6 +113,20 @@ namespace GuitarTrainer.Infrastructure.Audio
             }
 
             LevelChanged?.Invoke(this, peak);
+
+            try
+            {
+                SamplesAvailable?.Invoke(this, new AudioSamplesEventArgs
+                {
+                    Samples = floats,
+                    SampleRate = _captureSampleRate
+                });
+            }
+            catch
+            {
+                // We're on the audio callback thread — a throwing subscriber
+                // must not kill the take.
+            }
         }
 
         private void OnRecordingStopped(object? sender, StoppedEventArgs e)
