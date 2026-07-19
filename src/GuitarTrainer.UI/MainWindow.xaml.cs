@@ -407,6 +407,54 @@ namespace GuitarTrainer.UI
 
             _detectedNotesControl?.DisplayNotesWithMatches(result);
             _fretboardControl?.ShowResults(result);
+
+            ShowFeedbackPanel(result);
+        }
+
+        /// <summary>Fills the tip line, timing statistics and per-note breakdown.</summary>
+        private void ShowFeedbackPanel(AnalysisResult result)
+        {
+            PracticeTipText.Text = PracticeTipGenerator.GenerateTip(result);
+
+            var stats = result.TimingStats;
+            TimingStatsText.Text =
+                $"avg offset {stats.AverageOffset * 1000:+0;-0;0} ms · " +
+                $"{stats.EarlyNotes} early · {stats.OnTimeNotes} on time · {stats.LateNotes} late";
+
+            // Matched + missed together cover every expected note; sort on the raw
+            // start time before formatting so the list reads in time order.
+            var matched = result.NoteMatches.Select(m => (Time: m.ExpectedNote.StartTime, Row: new NoteResultRow
+            {
+                NoteName = m.ExpectedNote.NoteName,
+                ExpectedTime = $"{m.ExpectedNote.StartTime:F2}s",
+                Result = m.Quality.ToString(),
+                OffsetMs = $"{m.TimingOffset * 1000:+0;-0;0}",
+                RowBrush = QualityPalette.ForQuality(m.Quality)
+            }));
+
+            var missed = result.MissedExpectedNotes.Select(n => (Time: n.StartTime, Row: new NoteResultRow
+            {
+                NoteName = n.NoteName,
+                ExpectedTime = $"{n.StartTime:F2}s",
+                Result = "Missed",
+                OffsetMs = "—",
+                RowBrush = QualityPalette.Missed
+            }));
+
+            NoteResultsList.ItemsSource = matched.Concat(missed)
+                .OrderBy(x => x.Time)
+                .Select(x => x.Row)
+                .ToList();
+
+            ExtraNotesExpander.Header = $"Extra notes ({result.UnmatchedDetectedNotes.Count})";
+            ExtraNotesList.ItemsSource = result.UnmatchedDetectedNotes
+                .OrderBy(n => n.StartTime)
+                .Select(n => new ExtraNoteRow
+                {
+                    NoteName = n.NoteName,
+                    Time = $"{n.StartTime:F2}s"
+                })
+                .ToList();
         }
 
         private Brush GetScoreColor(float score)

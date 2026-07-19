@@ -128,7 +128,7 @@ reference-only third-party code — NEVER import from or reference them.
 | [x]  | 06 | Fretboard mapper (string/fret assignment)| T2   | 05         | —                      |
 | [x]  | 07 | Fretboard view control                   | T2   | 06         | —                      |
 | [x]  | 08 | MusicXML parser                          | T2   | 05         | —                      |
-| [ ]  | 09 | Per-note results & feedback panel        | T1   | 07         | —                      |
+| [x]  | 09 | Per-note results & feedback panel        | T1   | 07         | —                      |
 | [ ]  | 10 | Settings persistence & UX cleanup        | T1   | 09         | config/env (settings)  |
 
 ## Steps
