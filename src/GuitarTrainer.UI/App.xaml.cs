@@ -4,7 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 using GuitarTrainer.Application.Services;
 using GuitarTrainer.Domain.Interfaces;
 using GuitarTrainer.Domain.Services;
+using GuitarTrainer.Infrastructure.Audio;
 using GuitarTrainer.Infrastructure.BasicPitch;
+using GuitarTrainer.Infrastructure.Configuration;
+using GuitarTrainer.Infrastructure.Dsp;
+using GuitarTrainer.Infrastructure.Exercises;
 using GuitarTrainer.Infrastructure.FileIO;
 
 namespace GuitarTrainer.UI
@@ -81,9 +85,13 @@ namespace GuitarTrainer.UI
         {
             // Domain services
             services.AddSingleton<IScoringEngine, ScoringEngine>();
+            services.AddSingleton<FretboardMapper>();
 
             // Infrastructure services
             services.AddSingleton<IAudioAnalyzer, BasicPitchAudioAnalyzer>();
+            services.AddSingleton<IAudioRecorder, NAudioRecorder>();
+            services.AddSingleton<IRealtimePitchDetector, YinPitchDetector>();
+            services.AddSingleton<IMetronome, NAudioMetronome>();
             
             // Configure composite score parser
             services.AddSingleton<IScoreParser>(provider =>
@@ -92,14 +100,20 @@ namespace GuitarTrainer.UI
                 
                 // Register individual parsers
                 compositeParser.RegisterParser(new MidiScoreParser());
-                // Future: compositeParser.RegisterParser(new MusicXmlScoreParser());
+                compositeParser.RegisterParser(new MusicXmlScoreParser());
                 // Future: compositeParser.RegisterParser(new GuitarProScoreParser());
                 
                 return compositeParser;
             });
 
+            services.AddSingleton<IExerciseProvider, BuiltInExerciseProvider>();
+            // Factory form so the optional directory-override parameter stays unambiguous.
+            services.AddSingleton<ISettingsService>(_ => new JsonSettingsService());
+
             // Application services
             services.AddSingleton<PerformanceAnalysisService>();
+            services.AddSingleton<PracticeSessionService>();
+            services.AddSingleton<RealtimePitchMonitor>();
 
             // UI
             services.AddTransient<MainWindow>();

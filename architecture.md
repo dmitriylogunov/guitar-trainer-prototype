@@ -1,201 +1,185 @@
-# Guitar Trainer Application Architecture
+# Guitar Trainer Architecture
 
-## System Architecture
+Four layers, wired together with Microsoft.Extensions.DependencyInjection in
+`src/GuitarTrainer.UI/App.xaml.cs`. Dependencies point inward: UI →
+Application → Domain, with Infrastructure implementing Domain interfaces.
+
+## System structure
 
 ```mermaid
 graph TB
-    subgraph "Presentation Layer"
-        UI[WPF UI]
-        UI --> FileSelector[File Selection]
-        UI --> ScoreDisplay[Score Display]
-        UI --> ResultsView[Results Visualization]
-        UI --> RecordingUI[Recording Controls]
+    subgraph "UI (GuitarTrainer.UI)"
+        MainWindow
+        NoteVisualizationControl
+        FretboardControl
     end
 
-    subgraph "Application Layer"
-        AppService[Application Service]
-        ScoreParser[Score Parser]
-        AudioAnalyzer[Audio Analyzer]
-        ScoringEngine[Scoring Engine]
-        RecordingManager[Recording Manager]
+    subgraph "Application (GuitarTrainer.Application)"
+        PerformanceAnalysisService
+        PracticeSessionService
     end
 
-    subgraph "Domain Layer"
-        MusicScore[Music Score Model]
-        DetectedNotes[Detected Notes]
-        AnalysisResult[Analysis Result]
-        ScoreMetrics[Score Metrics]
+    subgraph "Domain (GuitarTrainer.Domain)"
+        Models[Models: Note, MusicScore, Exercise, AnalysisResult]
+        ScoringEngine
+        FretboardMapper
+        PracticeTipGenerator
+        Interfaces[Interfaces: IAudioAnalyzer, IScoreParser,<br/>IAudioRecorder, IMetronome, IExerciseProvider,<br/>ISettingsService]
     end
 
-    subgraph "Infrastructure Layer"
-        BasicPitch[Basic Pitch Integration]
-        AudioCapture[Audio Capture]
-        FileIO[File I/O]
+    subgraph "Infrastructure (GuitarTrainer.Infrastructure)"
+        BasicPitchAudioAnalyzer
+        NAudioRecorder
+        NAudioMetronome
+        CompositeScoreParser
+        BuiltInExerciseProvider
+        JsonSettingsService
     end
 
-    UI --> AppService
-    AppService --> ScoreParser
-    AppService --> AudioAnalyzer
-    AppService --> ScoringEngine
-    AppService --> RecordingManager
+    MainWindow --> PerformanceAnalysisService
+    MainWindow --> PracticeSessionService
+    MainWindow --> FretboardMapper
+    MainWindow --> Interfaces
 
-    ScoreParser --> MusicScore
-    AudioAnalyzer --> BasicPitch
-    AudioAnalyzer --> DetectedNotes
-    ScoringEngine --> AnalysisResult
-    ScoringEngine --> ScoreMetrics
+    PerformanceAnalysisService --> Interfaces
+    PerformanceAnalysisService --> ScoringEngine
+    PracticeSessionService --> Interfaces
+    PracticeSessionService --> ScoringEngine
 
-    RecordingManager --> AudioCapture
-    ScoreParser --> FileIO
+    BasicPitchAudioAnalyzer -.implements.-> Interfaces
+    NAudioRecorder -.implements.-> Interfaces
+    NAudioMetronome -.implements.-> Interfaces
+    CompositeScoreParser -.implements.-> Interfaces
+    BuiltInExerciseProvider -.implements.-> Interfaces
+    JsonSettingsService -.implements.-> Interfaces
 ```
 
-## Component Breakdown
+## Layers
 
-### 1. Presentation Layer (GuitarTrainer.UI)
-- **MainWindow**: Main application window
-- **ScoreSelectionView**: File picker for music scores
-- **AudioSelectionView**: File picker for audio files
-- **AnalysisView**: Display analysis results
-- **ScoreVisualizationControl**: Visual representation of notes
-- **RecordingView**: Recording controls and rhythm guide
+### Domain (`GuitarTrainer.Domain`)
 
-### 2. Application Layer (GuitarTrainer.Application)
-- **ApplicationService**: Orchestrates the analysis workflow
-- **ScoreParsingService**: Converts various score formats to internal model
-- **AudioAnalysisService**: Wraps Basic Pitch for note detection
-- **ScoringService**: Compares detected notes with expected notes
-- **RecordingService**: Manages audio recording and playback
+Pure logic, no external dependencies.
 
-### 3. Domain Layer (GuitarTrainer.Domain)
-- **MusicScore**: Represents the expected music
-- **Note**: Individual note with timing and pitch
-- **DetectedNote**: Note detected from audio (reuse from experiment)
-- **AnalysisResult**: Complete analysis with score and details
-- **TimingTolerance**: Configurable timing windows
+- **Models** — `Note`, `MusicScore`, `Exercise`, `DetectedNote`,
+  `AnalysisResult` (with `NoteMatch`, `ScoreBreakdown`, `TimingStatistics`),
+  `ScoringParameters`, `GuitarTuning`
+- **`ScoringEngine`** — matches detected notes to expected notes and produces
+  the `AnalysisResult`
+- **`FretboardMapper`** / **`FretboardGeometry`** — assigns string/fret
+  positions to notes and computes their screen coordinates
+- **`PracticeTipGenerator`** — turns an `AnalysisResult` into one actionable tip
+- **Interfaces** — the seams Infrastructure implements
 
-### 4. Infrastructure Layer (GuitarTrainer.Infrastructure)
-- **BasicPitchAdapter**: Reuses existing Basic Pitch integration
-- **AudioCaptureService**: NAudio-based recording
-- **ScoreFileReader**: Reads various score formats (MusicXML, MIDI, etc.)
+### Application (`GuitarTrainer.Application`)
 
-## Data Flow
+- **`PerformanceAnalysisService`** — the file-based flow: parse score, analyze
+  audio, score the result
+- **`PracticeSessionService`** — the live flow: count-in, record, analyze,
+  score; exposes a `PracticeState` state machine (`Idle` → `CountIn` →
+  `Recording` → `Analyzing` → `Completed` / `Cancelled` / `Error`) and raises
+  `StateChanged` / `Failed` events the UI subscribes to
+
+### Infrastructure (`GuitarTrainer.Infrastructure`)
+
+- **`BasicPitch/BasicPitchAudioAnalyzer`** — runs the ONNX model and converts
+  its output into `DetectedNote`s
+- **`Audio/NAudioRecorder`** — microphone capture, device enumeration, level
+  metering
+- **`Audio/NAudioMetronome`** and **`ClickSequenceProvider`** — synthesized click
+  track with accented downbeats
+- **`FileIO/CompositeScoreParser`** — dispatches to `MidiScoreParser` or
+  `MusicXmlScoreParser` by file extension, and builds the file-dialog filter
+- **`Exercises/BuiltInExerciseProvider`** — the shipped exercise library
+- **`Configuration/JsonSettingsService`** — reads and writes
+  `%APPDATA%\GuitarTrainer\settings.json`; never throws on load
+
+### UI (`GuitarTrainer.UI`)
+
+WPF with code-behind (no MVVM framework). `MainWindow` receives its
+dependencies through constructor injection. Custom rendering lives in
+`Controls/`: `NoteVisualizationControl` (piano roll), `FretboardControl`
+(fretboard diagram), `QualityPalette` (shared match-quality colors).
+
+## Practice take flow
 
 ```mermaid
 sequenceDiagram
     participant User
-    participant UI
-    participant AppService
-    participant ScoreParser
-    participant AudioAnalyzer
+    participant MainWindow
+    participant PracticeSessionService as PracticeSession
+    participant Metronome
+    participant Recorder
+    participant Analyzer
     participant ScoringEngine
-    
-    User->>UI: Select score file
-    User->>UI: Select audio file
-    User->>UI: Click Analyze
-    
-    UI->>AppService: AnalyzePerformance(scoreFile, audioFile)
-    
-    AppService->>ScoreParser: ParseScore(scoreFile)
-    ScoreParser-->>AppService: MusicScore
-    
-    AppService->>AudioAnalyzer: AnalyzeAudio(audioFile)
-    AudioAnalyzer-->>AppService: DetectedNotes[]
-    
-    AppService->>ScoringEngine: CalculateScore(MusicScore, DetectedNotes[])
-    ScoringEngine-->>AppService: AnalysisResult
-    
-    AppService-->>UI: AnalysisResult
-    UI-->>User: Display results
+
+    User->>MainWindow: Click Record
+    MainWindow->>PracticeSession: RunAsync(score, device, click, params, ct)
+    PracticeSession->>Metronome: count-in clicks
+    PracticeSession-->>MainWindow: StateChanged(CountIn)
+    PracticeSession->>Recorder: start capture
+    PracticeSession-->>MainWindow: StateChanged(Recording)
+    Note over MainWindow: playhead sweeps, fretboard highlights
+    PracticeSession->>Recorder: stop, collect samples
+    PracticeSession-->>MainWindow: StateChanged(Analyzing)
+    PracticeSession->>Analyzer: AnalyzeAsync(samples)
+    Analyzer-->>PracticeSession: DetectedNote[]
+    PracticeSession->>ScoringEngine: CalculateScore(score, detected, params)
+    ScoringEngine-->>PracticeSession: AnalysisResult
+    PracticeSession-->>MainWindow: AnalysisResult
+    MainWindow-->>User: score, per-note list, tip, visualizations
 ```
 
-## Score Format Support
+## Score format support
 
-The application uses a **Composite Pattern** for score parsing, making it easy to add new formats without changing the core application logic.
+`CompositeScoreParser` holds a list of `IScoreParser` implementations and picks
+one by extension, so adding a format touches no core logic:
 
-### Current Implementation
-- **MIDI (.mid, .midi)**: Full support with built-in test generator
-- **Composite Score Parser**: Manages multiple format parsers
-- **Dynamic file filters**: Automatically generated based on registered parsers
-
-### Adding New Formats
-To add support for a new score format:
-1. Create a new class implementing `IScoreParser`
+1. Implement `IScoreParser` in the Infrastructure layer
 2. Register it in `App.xaml.cs`:
    ```csharp
    compositeParser.RegisterParser(new YourFormatParser());
    ```
-3. The UI automatically supports the new format
 
-### Phase 1 (MVP) ✅
-- **MIDI**: Complete with parser and test generator
+Currently supported: MIDI (`.mid`, `.midi`) and MusicXML (`.musicxml`, `.xml`,
+`.mxl`).
 
-### Phase 2 (Planned)
-- **MusicXML**: Industry standard, good library support
-- **Guitar Pro files**: Popular among guitarists
-- **ABC notation**: Text-based, easy to parse
-- **Custom JSON format**: For user-created exercises
-
-## Scoring Algorithm
+## Scoring algorithm
 
 ```mermaid
 graph LR
-    A[Expected Note] --> B{Match Found?}
-    B -->|Yes| C[Calculate Timing Offset]
-    B -->|No| D[Mark as Missed]
-    
-    C --> E{Within Tolerance?}
-    E -->|Yes| F[Full Points]
-    E -->|No| G[Partial Points]
-    
-    H[Detected Note] --> I{Expected?}
-    I -->|No| J[Mark as Extra]
-    I -->|Yes| B
+    A[Expected note] --> B{Detected note<br/>same pitch,<br/>within tolerance?}
+    B -->|Yes| C[Best candidate by<br/>timing offset]
+    B -->|No| D[Mark as missed]
+    C --> E[Assign quality:<br/>Perfect / Good / Fair / Poor]
+    F[Leftover detected notes] --> G[Mark as extra<br/>→ penalty]
 ```
 
-## Key Design Decisions
+Each expected note claims its best unmatched detected note of the same pitch
+within `MaxTimingTolerance`; the offset determines the `MatchQuality`. Detected
+notes left over become extras and reduce the score. Tolerances come from
+`ScoringParameters`, preset per difficulty.
 
-1. **Reuse Basic Pitch Code**: The existing experiment code works well, so we'll wrap it in a service interface without modifications.
+## Key design decisions
 
-2. **Modular Architecture**: Clear separation of concerns allows for easy testing and future enhancements.
+- **Basic Pitch behind an interface** — `IAudioAnalyzer` keeps the ONNX model out
+  of the domain and makes tests possible with fakes.
+- **Self-contained implementation** — the `basic-pitch` and
+  `basic-pitch-experiment` folders are reference material only; no project
+  references or imports point at them.
+- **Format-agnostic internal model** — everything downstream works on
+  `MusicScore`, so parsers are interchangeable.
+- **Shared display path** — practice and file flows both converge on
+  `ShowResults`, so the two never drift apart.
+- **Settings never block startup** — a missing or corrupt settings file falls
+  back to defaults rather than throwing.
 
-3. **Score Format Abstraction**: Internal MusicScore model decouples us from specific file formats.
+## Testing
 
-4. **Configurable Timing**: Tolerance windows can be adjusted for different skill levels.
+xUnit, one test project per layer:
 
-5. **Visual Feedback**: Real-time display of expected vs. played notes helps learning.
-
-## Technology Stack
-
-- **Framework**: .NET 6+ with WPF
-- **Audio Processing**: NAudio + Basic Pitch ONNX
-- **Score Parsing**: MusicXML via System.Xml, MIDI via DryWetMidi
-- **Testing**: xUnit + Moq
-- **UI Controls**: Standard WPF + Custom controls for notation
-
-## Project Structure
-
-```
-GuitarTrainer/
-├── src/
-│   ├── GuitarTrainer.Domain/
-│   │   ├── Models/
-│   │   ├── Services/
-│   │   └── Interfaces/
-│   ├── GuitarTrainer.Application/
-│   │   ├── Services/
-│   │   └── DTOs/
-│   ├── GuitarTrainer.Infrastructure/
-│   │   ├── BasicPitch/
-│   │   ├── Audio/
-│   │   └── FileIO/
-│   └── GuitarTrainer.UI/
-│       ├── Views/
-│       ├── ViewModels/
-│       └── Controls/
-├── tests/
-│   ├── GuitarTrainer.Domain.Tests/
-│   ├── GuitarTrainer.Application.Tests/
-│   └── GuitarTrainer.Infrastructure.Tests/
-└── lib/
-    └── basic-pitch-experiment/ (existing code)
-```
+- `tests/GuitarTrainer.Domain.Tests` — scoring, fretboard mapping, tips, models
+- `tests/GuitarTrainer.Application.Tests` — practice session state machine with
+  fake recorder/metronome/analyzer
+- `tests/GuitarTrainer.Infrastructure.Tests` — parsers, audio buffers, click
+  sequences, settings, plus the end-to-end pipeline test (marked
+  `Category=Integration` because it runs the real model)

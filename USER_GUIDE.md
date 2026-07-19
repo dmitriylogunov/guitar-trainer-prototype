@@ -1,114 +1,140 @@
 # Guitar Trainer User Guide
 
-## Quick Start
+## Practicing with the microphone
 
-### 1. Generate Test MIDI Files
+This is the main flow: play along with a click and get scored immediately.
 
-The application includes a built-in MIDI generator for testing:
+1. In the **Practice** box, pick an **Exercise**. The expected notes appear in
+   the top piano roll and on the fretboard.
+2. Pick your **Input Device** (microphone or audio interface).
+3. Leave **Click during take** ticked if you want the metronome to keep playing
+   while you record; untick it to hear only the count-in.
+4. Click **Record**. You get a count-in, then recording starts — the status bar
+   says "Recording… play now!" and a red playhead sweeps across the expected
+   notes while the fretboard highlights what you should be playing.
+5. Play the exercise. The button becomes **Stop** if you want to abort.
+6. When the take finishes the app analyzes it and fills in the Results Summary.
 
-1. Go to **File → Generate Test MIDI**
-2. Choose from three options:
-   - **C Major Scale**: Simple up and down scale exercise
-   - **Chord Progression**: I-V-vi-IV progression (C-G-Am-F)
-   - **Twinkle Twinkle Little Star**: Classic melody for testing
+The level meter under the Record button shows your input level — use it to check
+the microphone is picking you up before recording.
 
-3. Save the MIDI file wherever you want
-4. The file is **automatically loaded** as your score
+## Analyzing a pre-recorded file
 
-### 2. Load Your Own Score
+1. Click **Browse Score...** and select a MIDI (`.mid`, `.midi`) or MusicXML
+   (`.musicxml`, `.xml`, `.mxl`) file.
+2. Click **Browse Audio...** and select the matching recording (WAV, MP3 or M4A).
+3. Click **Analyze Performance**.
 
-1. Click **Browse Score...**
-2. Select a MIDI file (.mid or .midi)
-3. The application will parse and prepare the score
+Results are displayed exactly as they are for a practice take.
 
-### 3. Load Audio Recording
+## Generating test scores
 
-1. Click **Browse Audio...**
-2. Select your guitar recording (WAV, MP3, or M4A)
-3. Make sure it's a recording of the same piece as the score
+**File → Generate Test MIDI** writes a MIDI file you can use as a score:
 
-### 4. Configure Analysis
+- **C Major Scale** — simple up-and-down scale
+- **Chord Progression** — I-V-vi-IV (C-G-Am-F)
+- **Twinkle Twinkle Little Star** — a familiar melody
 
-- **Difficulty Level**: Choose Beginner, Intermediate, or Advanced
-  - Beginner: ±200ms timing tolerance
-  - Intermediate: ±100ms timing tolerance
-  - Advanced: ±60ms timing tolerance
-- **Note Detection Threshold**: Adjust if notes aren't being detected properly
+The generated file is loaded as your score automatically.
 
-### 5. Analyze Performance
+## Analysis settings
 
-1. Click **Analyze Performance**
-2. Wait for the analysis to complete
-3. Review your results:
-   - **Overall Score**: Percentage score with color coding
-   - **Pitch Accuracy**: How many correct notes you played
-   - **Timing Accuracy**: How close your timing was
-   - **Visual Comparison**: See expected vs. detected notes
+- **Difficulty Level** — sets the timing tolerance for a "Good" rating:
+  Beginner ±200 ms, Intermediate ±100 ms, Advanced ±60 ms.
+- **Note Detection Threshold** — how confident the detector must be before it
+  reports a note. Lower it if quiet notes are being missed; raise it if noise is
+  being detected as notes.
 
-## Understanding the Results
+## Understanding the results
 
-### Score Breakdown
-- **Green (90%+)**: Excellent performance
-- **Orange (70-89%)**: Good performance with room for improvement
-- **Red (<70%)**: Needs more practice
+### Overall score
 
-### Visual Display
-- **Top Panel**: Expected notes from the score
-- **Bottom Panel**: Your detected notes with quality indicators
-  - Green: Perfect timing
-  - Yellow-Green: Good timing
-  - Orange: Fair timing
-  - Red: Poor timing or wrong notes
+- **Green (90%+)** — excellent
+- **Orange (70–89%)** — good, with room to improve
+- **Red (below 70%)** — needs more practice
 
-### Error Log
-If something goes wrong:
-- The error log appears at the bottom of the window
-- Click **Copy Log** to copy error details
-- Share with support if needed
+Below it: pitch accuracy, timing accuracy, notes played, and extra notes.
 
-## Tips for Best Results
+### Practice tip
 
-1. **Recording Quality**:
-   - Record in a quiet environment
-   - Ensure clear, distinct notes
-   - Avoid background noise
+A single bold line naming your dominant problem — rushing, dragging, uneven
+timing, missed notes, or extra notes — and what to do about it.
 
-2. **Start Simple**:
-   - Use the built-in test MIDIs first
-   - Practice with single notes before chords
-   - Gradually increase complexity
+### Timing statistics
 
-3. **Timing Practice**:
-   - Start with Beginner difficulty
-   - Focus on consistent tempo
-   - Use a metronome while recording
+For example `avg offset +23 ms · 4 early · 6 on time · 2 late`. A consistently
+positive average means you are behind the beat; negative means ahead of it.
+
+### Per-note list
+
+One row per expected note, in time order:
+
+| Column   | Meaning                                          |
+|----------|--------------------------------------------------|
+| Note     | Note name and octave, e.g. `E4`                  |
+| Expected | When the score wants it, in seconds              |
+| Result   | Perfect / Good / Fair / Poor / Missed            |
+| Offset   | How far off you were, in ms (− early, + late)    |
+
+Rows are colored by quality, matching the piano roll and fretboard.
+
+Under the list, **Extra notes (N)** expands to show notes that were detected but
+are not in the score — usually open strings ringing or unintended noise.
+
+### Visual displays
+
+- **Expected Notes (Score)** — the reference piano roll
+- **Detected Notes (Your Performance)** — what you actually played, colored by
+  match quality: green Perfect, yellow-green Good, orange Fair, orange-red Poor
+- **Fretboard** — expected notes at their string/fret positions, colored by how
+  well each was played
+
+## Settings that persist
+
+The app remembers your input device, note threshold, difficulty, click toggle,
+last exercise, and whether the debug log is shown. These are saved to
+`%APPDATA%\GuitarTrainer\settings.json` when you close the app and restored on
+next launch. Delete that file to return to defaults.
+
+If the saved input device is no longer connected, the app falls back to the
+first available device.
+
+## Debug log
+
+The debug log is hidden by default. Turn it on with **View → Show Debug Log** to
+see detection and pipeline diagnostics at the bottom of the window. It also
+appears automatically if an error occurs. **Copy Log** puts the contents on the
+clipboard; **Clear** empties and hides it again.
+
+## Tips for best results
+
+**Recording quality**
+- Record somewhere quiet, away from fans and traffic
+- Play clean, distinct notes; mute strings you are not using
+- Check the level meter — too quiet means missed notes, clipping means false ones
+
+**Getting started**
+- Start with a Beginner exercise at Beginner difficulty
+- Practice single-note exercises before chord progressions
+- Use the click during takes until your timing is steady
 
 ## Troubleshooting
 
-### "No notes detected"
-- Check your audio file is not silent
-- Increase the Note Detection Threshold
-- Ensure the audio is clear and loud enough
+**No input devices listed** — check Windows sound settings, connect the device,
+then restart the app; devices are enumerated at startup.
 
-### "Poor timing scores"
-- Check if you're playing at the same tempo as the MIDI
-- Try the Beginner difficulty setting
-- Practice with a metronome
+**No notes detected** — verify the level meter moves while you play, lower the
+Note Detection Threshold, and play louder or closer to the mic.
 
-### Application crashes
-- Check the error log for details
-- Ensure you have .NET 8.0 installed
-- Verify the Basic Pitch model is properly set up (see README)
+**Poor timing scores** — confirm you are playing at the exercise tempo, try
+Beginner difficulty, and keep the click on during the take.
 
-## Keyboard Shortcuts
+**Something went wrong** — open **View → Show Debug Log**, click **Copy Log**,
+and include the contents in your bug report.
 
-- **Alt+F**: Open File menu
-- **Alt+F4**: Exit application
-- **Ctrl+C**: Copy (when error log is focused)
+## Keyboard shortcuts
 
-## Future Features
-
-- Live recording with rhythm guide
-- Support for MusicXML and Guitar Pro files
-- Practice mode with looping sections
-- Tempo adjustment for practice
+- **Alt+F** — File menu
+- **Alt+V** — View menu
+- **Alt+H** — Help menu
+- **Alt+F4** — exit
