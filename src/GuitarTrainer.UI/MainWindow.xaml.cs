@@ -29,6 +29,8 @@ namespace GuitarTrainer.UI
         private readonly IAudioRecorder _audioRecorder;
         private readonly FretboardMapper _fretboardMapper;
         private readonly ISettingsService _settingsService;
+        private readonly RealtimePitchMonitor _pitchMonitor;
+        private PracticeState _practiceState = PracticeState.Idle;
         private MusicScore? _currentScore;
         private AnalysisResult? _currentResult;
         private NoteVisualizationControl? _expectedNotesControl;
@@ -41,7 +43,8 @@ namespace GuitarTrainer.UI
 
         public MainWindow(PerformanceAnalysisService analysisService, IAudioAnalyzer audioAnalyzer, IScoreParser scoreParser,
             PracticeSessionService practiceService, IExerciseProvider exerciseProvider, IAudioRecorder audioRecorder,
-            FretboardMapper fretboardMapper, ISettingsService settingsService)
+            FretboardMapper fretboardMapper, ISettingsService settingsService,
+            RealtimePitchMonitor pitchMonitor)
         {
             try
             {
@@ -54,6 +57,7 @@ namespace GuitarTrainer.UI
                 _audioRecorder = audioRecorder;
                 _fretboardMapper = fretboardMapper;
                 _settingsService = settingsService;
+                _pitchMonitor = pitchMonitor;
                 InitializeVisualizations();
                 InitializePractice();
                 ApplySettings();
@@ -109,6 +113,9 @@ namespace GuitarTrainer.UI
 
             _audioRecorder.LevelChanged += (_, level) =>
                 Dispatcher.BeginInvoke(new Action(() => LevelMeter.Value = level));
+
+            _pitchMonitor.PitchDetected += (_, frame) =>
+                Dispatcher.BeginInvoke(new Action(() => ShowLivePitch(frame)));
 
             _practiceService.StateChanged += (_, state) =>
                 Dispatcher.BeginInvoke(new Action(() => OnPracticeStateChanged(state)));
@@ -256,8 +263,32 @@ namespace GuitarTrainer.UI
             }
         }
 
+        /// <summary>Updates the live pitch row; a null frame means the pitch was lost.</summary>
+        private void ShowLivePitch(PitchFrame? frame)
+        {
+            // A window in flight when the take ends can arrive after the state
+            // change — don't let it repopulate a cleared display.
+            if (frame == null || _practiceState != PracticeState.Recording)
+            {
+                LivePitchNoteText.Text = "--";
+                LivePitchCentsBar.Value = 0;
+                LivePitchCentsText.Text = string.Empty;
+                return;
+            }
+
+            LivePitchNoteText.Text = frame.NoteName;
+            LivePitchCentsBar.Value = Math.Clamp(frame.CentsOffset, -50, 50);
+            LivePitchCentsText.Text = $"{frame.CentsOffset:+0;-0;0} c";
+        }
+
         private void OnPracticeStateChanged(PracticeState state)
         {
+            _practiceState = state;
+            if (state != PracticeState.Recording)
+            {
+                ShowLivePitch(null);
+            }
+
             switch (state)
             {
                 case PracticeState.CountIn:

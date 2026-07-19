@@ -74,6 +74,18 @@
                                         Click="RecordButton_Click" IsEnabled="False" Margin="0,0,0,5"/>
 
                                 <ProgressBar x:Name="LevelMeter" Height="8" Minimum="0" Maximum="1"/>
+
+                                <!-- Live Pitch -->
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                    <TextBlock Text="Live Pitch:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="LivePitchNoteText" Text="--" FontWeight="Bold"
+                                               MinWidth="34" VerticalAlignment="Center"/>
+                                    <ProgressBar x:Name="LivePitchCentsBar" Width="120" Height="8"
+                                                 Minimum="-50" Maximum="50" Value="0"
+                                                 VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="LivePitchCentsText" Text="" FontSize="11"
+                                               MinWidth="40" VerticalAlignment="Center"/>
+                                </StackPanel>
                             </StackPanel>
                         </GroupBox>
 

@@ -7,6 +7,7 @@ using GuitarTrainer.Domain.Services;
 using GuitarTrainer.Infrastructure.Audio;
 using GuitarTrainer.Infrastructure.BasicPitch;
 using GuitarTrainer.Infrastructure.Configuration;
+using GuitarTrainer.Infrastructure.Dsp;
 using GuitarTrainer.Infrastructure.Exercises;
 using GuitarTrainer.Infrastructure.FileIO;
 
@@ -89,6 +90,7 @@ namespace GuitarTrainer.UI
             // Infrastructure services
             services.AddSingleton<IAudioAnalyzer, BasicPitchAudioAnalyzer>();
             services.AddSingleton<IAudioRecorder, NAudioRecorder>();
+            services.AddSingleton<IRealtimePitchDetector, YinPitchDetector>();
             services.AddSingleton<IMetronome, NAudioMetronome>();
             
             // Configure composite score parser
@@ -111,6 +113,7 @@ namespace GuitarTrainer.UI
             // Application services
             services.AddSingleton<PerformanceAnalysisService>();
             services.AddSingleton<PracticeSessionService>();
+            services.AddSingleton<RealtimePitchMonitor>();
 
             // UI
             services.AddTransient<MainWindow>();
