@@ -86,6 +86,11 @@
                                     <TextBlock x:Name="LivePitchCentsText" Text="" FontSize="11"
                                                MinWidth="40" VerticalAlignment="Center"/>
                                 </StackPanel>
+
+                                <Button x:Name="TrainingButton" Content="Training"
+                                        Height="30" FontSize="13" FontWeight="Bold"
+                                        Background="#27AE60" Foreground="White"
+                                        Click="TrainingButton_Click" IsEnabled="False" Margin="0,8,0,0"/>
                             </StackPanel>
                         </GroupBox>
 

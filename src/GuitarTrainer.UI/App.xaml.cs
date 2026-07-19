@@ -91,6 +91,7 @@ namespace GuitarTrainer.UI
             services.AddSingleton<IAudioAnalyzer, BasicPitchAudioAnalyzer>();
             services.AddSingleton<IAudioRecorder, NAudioRecorder>();
             services.AddSingleton<IRealtimePitchDetector, YinPitchDetector>();
+            services.AddSingleton<IRealtimeChordDetector, BasicPitchChordDetector>();
             services.AddSingleton<IMetronome, NAudioMetronome>();
             
             // Configure composite score parser
@@ -114,6 +115,7 @@ namespace GuitarTrainer.UI
             services.AddSingleton<PerformanceAnalysisService>();
             services.AddSingleton<PracticeSessionService>();
             services.AddSingleton<RealtimePitchMonitor>();
+            services.AddSingleton<TrainingSessionService>();
 
             // UI
             services.AddTransient<MainWindow>();

@@ -109,6 +109,21 @@ namespace GuitarTrainer.UI.Controls
             }
         }
 
+        /// <summary>
+        /// Accents the given notes' dots and dims all others (training mode's
+        /// current beat). An empty collection restores the neutral look.
+        /// </summary>
+        public void HighlightNotes(ICollection<Note> notes)
+        {
+            foreach (var kv in _dotByNote)
+            {
+                bool current = notes.Contains(kv.Key);
+                kv.Value.Stroke = current ? Brushes.OrangeRed : Brushes.Black;
+                kv.Value.StrokeThickness = current ? 3.5 : 1;
+                kv.Value.Opacity = current || notes.Count == 0 ? 1.0 : 0.35;
+            }
+        }
+
         public void HighlightAtTime(float t)
         {
             foreach (var kv in _dotByNote)

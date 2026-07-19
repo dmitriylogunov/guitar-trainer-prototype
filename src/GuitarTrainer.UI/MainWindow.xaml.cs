@@ -30,6 +30,7 @@ namespace GuitarTrainer.UI
         private readonly FretboardMapper _fretboardMapper;
         private readonly ISettingsService _settingsService;
         private readonly RealtimePitchMonitor _pitchMonitor;
+        private readonly TrainingSessionService _trainingService;
         private PracticeState _practiceState = PracticeState.Idle;
         private MusicScore? _currentScore;
         private AnalysisResult? _currentResult;
@@ -41,10 +42,16 @@ namespace GuitarTrainer.UI
         private DispatcherTimer? _playheadTimer;
         private readonly Stopwatch _playheadStopwatch = new();
 
+        private const int WrongNoteFlashMs = 300;
+        private MusicScore? _trainingScore;
+        private bool _isTraining;
+        private DispatcherTimer? _trainingFlashTimer;
+        private System.Windows.Shapes.Rectangle? _trainingBeatRect;
+
         public MainWindow(PerformanceAnalysisService analysisService, IAudioAnalyzer audioAnalyzer, IScoreParser scoreParser,
             PracticeSessionService practiceService, IExerciseProvider exerciseProvider, IAudioRecorder audioRecorder,
             FretboardMapper fretboardMapper, ISettingsService settingsService,
-            RealtimePitchMonitor pitchMonitor)
+            RealtimePitchMonitor pitchMonitor, TrainingSessionService trainingService)
         {
             try
             {
@@ -58,8 +65,10 @@ namespace GuitarTrainer.UI
                 _fretboardMapper = fretboardMapper;
                 _settingsService = settingsService;
                 _pitchMonitor = pitchMonitor;
+                _trainingService = trainingService;
                 InitializeVisualizations();
                 InitializePractice();
+                InitializeTraining();
                 ApplySettings();
 
                 // Hook up debug logging for BasicPitchAudioAnalyzer
@@ -73,6 +82,7 @@ namespace GuitarTrainer.UI
                 this.Loaded += (s, e) => System.Diagnostics.Debug.WriteLine("MainWindow Loaded");
                 this.Closing += (s, e) => System.Diagnostics.Debug.WriteLine($"MainWindow Closing: Cancel={e.Cancel}");
                 this.Closing += (s, e) => _practiceCts?.Cancel(); // don't leave the mic open on close
+                this.Closing += (s, e) => _trainingService.Stop(); // ditto for a training run
                 this.Closing += (s, e) => CaptureAndSaveSettings();
                 this.Closed += (s, e) => System.Diagnostics.Debug.WriteLine("MainWindow Closed");
             }
@@ -125,6 +135,25 @@ namespace GuitarTrainer.UI
 
             _playheadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
             _playheadTimer.Tick += (_, _) => UpdatePlayhead();
+        }
+
+        private void InitializeTraining()
+        {
+            _trainingService.BeatChanged += (_, index) =>
+                Dispatcher.BeginInvoke(new Action(() => OnTrainingBeatChanged(index)));
+
+            _trainingService.NoteResult += (_, result) =>
+                Dispatcher.BeginInvoke(new Action(() => OnTrainingNoteResult(result)));
+
+            _trainingService.Completed += (_, _) =>
+                Dispatcher.BeginInvoke(new Action(OnTrainingCompleted));
+
+            _trainingFlashTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(WrongNoteFlashMs) };
+            _trainingFlashTimer.Tick += (_, _) =>
+            {
+                _trainingFlashTimer.Stop();
+                LivePitchNoteText.Background = null;
+            };
         }
 
         /// <summary>Restores the persisted user choices onto the controls at startup.</summary>
@@ -202,6 +231,7 @@ namespace GuitarTrainer.UI
                 return;
 
             _fretboardMapper.AssignPositions(exercise.Score.Notes);
+            _trainingScore = exercise.Score;
 
             // Same call path the file-based flow uses to render expected notes.
             _expectedNotesControl?.DisplayNotes(exercise.Score.Notes.Select(n => new DetectedNote
@@ -268,7 +298,7 @@ namespace GuitarTrainer.UI
         {
             // A window in flight when the take ends can arrive after the state
             // change — don't let it repopulate a cleared display.
-            if (frame == null || _practiceState != PracticeState.Recording)
+            if (frame == null || (_practiceState != PracticeState.Recording && !_isTraining))
             {
                 LivePitchNoteText.Text = "--";
                 LivePitchCentsBar.Value = 0;
@@ -324,9 +354,9 @@ namespace GuitarTrainer.UI
         private void UpdatePracticeControls(PracticeState state)
         {
             bool running = state is PracticeState.CountIn or PracticeState.Recording or PracticeState.Analyzing;
-            ExerciseComboBox.IsEnabled = !running;
-            InputDeviceComboBox.IsEnabled = !running;
-            ClickDuringTakeCheckBox.IsEnabled = !running;
+            ExerciseComboBox.IsEnabled = !running && !_isTraining;
+            InputDeviceComboBox.IsEnabled = !running && !_isTraining;
+            ClickDuringTakeCheckBox.IsEnabled = !running && !_isTraining;
 
             if (state is PracticeState.CountIn or PracticeState.Recording)
             {
@@ -336,12 +366,134 @@ namespace GuitarTrainer.UI
             else
             {
                 RecordButton.Content = "Record";
-                RecordButton.IsEnabled = !running && CanStartPractice();
+                RecordButton.IsEnabled = !running && !_isTraining && CanStartPractice();
             }
+
+            UpdateTrainingControls(running);
+        }
+
+        /// <summary>Training and practice are mutually exclusive; the button also
+        /// needs a loaded score and an input device.</summary>
+        private void UpdateTrainingControls(bool practiceRunning)
+        {
+            TrainingButton.Content = _isTraining ? "Stop Training" : "Training";
+            TrainingButton.IsEnabled = _isTraining ||
+                (!practiceRunning && _trainingScore != null &&
+                 InputDeviceComboBox.SelectedItem is AudioInputDevice);
         }
 
         private bool CanStartPractice() =>
             ExerciseComboBox.SelectedItem is Exercise && InputDeviceComboBox.SelectedItem is AudioInputDevice;
+
+        private void TrainingButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isTraining)
+            {
+                StopTraining("Training stopped");
+                return;
+            }
+
+            if (_trainingScore == null || InputDeviceComboBox.SelectedItem is not AudioInputDevice device)
+                return;
+
+            try
+            {
+                _fretboardMapper.AssignPositions(_trainingScore.Notes);
+                _trainingService.Start(_trainingScore, device.DeviceNumber);
+            }
+            catch (Exception ex)
+            {
+                LogError($"Failed to start training: {ex.Message}");
+                return;
+            }
+
+            if (!_trainingService.IsRunning)
+                return; // empty score — nothing to step through
+
+            _isTraining = true;
+            StatusText.Text = "Training — play the highlighted note";
+            UpdatePracticeControls(_practiceService.State);
+        }
+
+        private void StopTraining(string status)
+        {
+            _trainingService.Stop();
+            _isTraining = false;
+            ClearTrainingHighlights();
+            ShowLivePitch(null);
+            StatusText.Text = status;
+            UpdatePracticeControls(_practiceService.State);
+        }
+
+        private void OnTrainingBeatChanged(int index)
+        {
+            var beats = _trainingService.Beats;
+            if (index < 0 || index >= beats.Count)
+                return;
+
+            var beat = beats[index];
+            _fretboardControl?.HighlightNotes(beat.Notes);
+            HighlightBeatInScore(beat);
+
+            var names = string.Join(" + ", beat.Notes.Select(n => n.NoteName));
+            StatusText.Text = $"Training — beat {index + 1}/{beats.Count}: play {names}";
+        }
+
+        /// <summary>Marks the current beat's time span in the expected-notes view.</summary>
+        private void HighlightBeatInScore(TrainingBeat beat)
+        {
+            if (_expectedNotesControl == null)
+                return;
+
+            if (_trainingBeatRect == null)
+            {
+                _trainingBeatRect = new System.Windows.Shapes.Rectangle
+                {
+                    Fill = new SolidColorBrush(Color.FromArgb(70, 255, 165, 0)),
+                    IsHitTestVisible = false
+                };
+                // Overlay on the outer canvas, like the playhead, so DisplayNotes
+                // never clears it away.
+                Panel.SetZIndex(_trainingBeatRect, 9);
+                ExpectedNotesCanvas.Children.Add(_trainingBeatRect);
+            }
+
+            double x1 = _expectedNotesControl.TimeToX(beat.StartTime);
+            double x2 = _expectedNotesControl.TimeToX(beat.Notes.Max(n => n.EndTime));
+            _trainingBeatRect.Width = Math.Max(8, x2 - x1);
+            _trainingBeatRect.Height = ExpectedNotesCanvas.Height;
+            Canvas.SetLeft(_trainingBeatRect, x1);
+            Canvas.SetTop(_trainingBeatRect, 0);
+            _trainingBeatRect.Visibility = Visibility.Visible;
+        }
+
+        private void OnTrainingNoteResult(TrainingNoteEventArgs result)
+        {
+            if (result.IsCorrect)
+                return;
+
+            // Brief red flash; progress is never reset, the session just keeps waiting.
+            LivePitchNoteText.Background = Brushes.Red;
+            _trainingFlashTimer?.Stop();
+            _trainingFlashTimer?.Start();
+        }
+
+        private void OnTrainingCompleted()
+        {
+            _isTraining = false;
+            ClearTrainingHighlights();
+            ShowLivePitch(null);
+            StatusText.Text = "Exercise complete!";
+            UpdatePracticeControls(_practiceService.State);
+        }
+
+        private void ClearTrainingHighlights()
+        {
+            if (_trainingBeatRect != null)
+                _trainingBeatRect.Visibility = Visibility.Collapsed;
+            _fretboardControl?.HighlightNotes(Array.Empty<Note>());
+            LivePitchNoteText.Background = null;
+        }
 
         private void ShowPlayhead()
         {
@@ -377,11 +529,11 @@ namespace GuitarTrainer.UI
             _fretboardControl?.HighlightAtTime(t);
         }
 
-        private void BrowseScoreButton_Click(object sender, RoutedEventArgs e)
+        private async void BrowseScoreButton_Click(object sender, RoutedEventArgs e)
         {
             var compositeParser = _scoreParser as CompositeScoreParser;
             var filter = compositeParser?.GetSupportedFormatsFilter() ?? "MIDI Files (*.mid;*.midi)|*.mid;*.midi|All Files (*.*)|*.*";
-            
+
             var dialog = new OpenFileDialog
             {
                 Title = "Select Music Score",
@@ -392,6 +544,34 @@ namespace GuitarTrainer.UI
             {
                 ScoreFileTextBox.Text = dialog.FileName;
                 UpdateAnalyzeButtonState();
+
+                // Parse right away so the imported score is immediately visible
+                // and trainable, without requiring an analysis run first.
+                try
+                {
+                    var score = await _scoreParser.ParseAsync(dialog.FileName);
+                    _fretboardMapper.AssignPositions(score.Notes);
+                    _currentScore = score;
+                    _trainingScore = score;
+
+                    _expectedNotesControl?.DisplayNotes(score.Notes.Select(n => new DetectedNote
+                    {
+                        MidiNote = n.MidiNote,
+                        StartTime = n.StartTime,
+                        EndTime = n.EndTime,
+                        Confidence = 1.0f
+                    }).ToList());
+                    _detectedNotesControl?.DisplayNotes(new List<DetectedNote>());
+                    _fretboardControl?.ShowNotes(score.Notes);
+                    ResultsGroup.Visibility = Visibility.Collapsed;
+
+                    StatusText.Text = $"Loaded score: {Path.GetFileName(dialog.FileName)}";
+                    UpdatePracticeControls(_practiceService.State);
+                }
+                catch (Exception ex)
+                {
+                    LogError($"Failed to parse score: {ex.Message}");
+                }
             }
         }
 
